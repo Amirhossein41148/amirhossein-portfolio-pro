@@ -1,118 +1,77 @@
 /* =========================================================================
-   AUDIO — the soundtrack.
+   AUDIO — a generated ambient soundscape; there are no audio files.
+   A slow D-based pad progression (18s chords, 72s cycle) over a D1 sub
+   drone and filtered air noise, with sparse glass notes whose register
+   follows the zone the visitor is in — all synthesized live with the
+   Web Audio API. No beat, no pulse, nothing that asks for attention.
 
-   ░░ WHY THERE IS NO .mp3 IN THIS PROJECT ░░
-   Every track you can download is licensed by someone. "Non-copyright" music
-   is still copyrighted — it is merely licensed permissively, usually with
-   attribution conditions that a portfolio quietly breaks. So the music here is
-   GENERATED, in the browser, by the Web Audio API: a synthwave loop built from
-   oscillators, a noise buffer and a filter. Nobody owns it, there is nothing to
-   credit, it adds ZERO bytes to download, and it cannot 404 on a phone.
-
-   ░░ AUTOPLAY — WHY MUSIC IS "ON" BUT SILENT FOR A MOMENT ░░
-     Chrome on Android, Chrome on desktop and Safari on iOS all refuse to let an
-     AudioContext make sound until the user has interacted with the page. There is
-     no flag, no attribute and no trick that changes this — a <audio autoplay> tag
-     is blocked in exactly the same way. So "background music" cannot mean "sound
-     before the first touch"; the closest honest thing is:
-
-       - the intent defaults to ON (this.on = true)
-       - the FIRST tap / click / keypress anywhere unlocks the context and the
-         loop fades in
-       - that first gesture already exists in this app: on desktop you click to
-         enter the scene, on a phone you touch the joystick or a card
-
-     These unlock listeners run in the CAPTURE phase. They used to be bubble
-     phase, and the mobile joystick and look-pad stopPropagation() on their first
-     touch — so the unlock never fired on Android until the MUSIC button was
-     toggled off and on (the resume() call inside the click finally worked). A
-     short retry loop also re-asserts ctx.resume() for the Androids that drop
-     back to 'suspended' a beat after the first gesture.
-
-     So in practice the music starts as soon as the visitor does anything at all,
-     and the button reads MUSIC ON from the start so it never looks broken.
-     The choice is remembered in localStorage: turn it off once and it stays off.
-
-     ░░ MUSICAL SHAPE ░░
-     COLD and minor-key — no happy chords, no warm pads. The Andalusian cadence
-     Am - G - F - E (two bars each, 8 bars total, 92 BPM) is the classic
-     minor-key progression.
-       bass    saw through a low-pass, pulsing 8ths: root on the beat, a sub
-               drop on the offbeat so the groove drives
-       arp     square 16ths through a resonant filter that sweeps with the bar
-       lead    SPARSE SQUARE melody — the Andalusian descent A G F E — echoed
-               through a slapback delay (square reads colder than the old saw)
-       pad     two-detune saws, very slow attack, chord tones, darker low-pass
-       drums   noise-burst hat on 8ths, filtered noise snare on 2 and 4,
-               sine kick on 1 and 3
-     Volume is intentionally modest — background music, not a concert. Master
-     sits at 0.32 and every voice is trimmed below its old level.
-     ========================================================================= */
+   Sound is OFF by default and never autoplays: it starts only from a
+   user gesture — the speaker toggle, or, when a saved "on" choice is
+   restored, the first valid activation (capture-phase listeners that
+   stay armed until the context truly reports 'running'). The choice
+   persists in localStorage under 'amirhossein.music'.
+   ========================================================================= */
 
 const Audio2 = {
   ctx: null,
   master: null,
-  wet: null,
-  /* Default ON — this is background music, so the intent is "playing" and the
-     browser's gesture requirement is the only thing holding it back. Overridden
-     from localStorage in init() if the visitor turned it off. */
-  on: true,
+  on: false,            // default OFF — only a saved 'on' restores it
   started: false,       // has the graph been built
-  _stateWired: false,   // ctx 'statechange' listener attached (in _start)
+  _failed: false,       // AudioContext could not be created at all
+  _stateWired: false,
+  _armed: false,        // unlock listeners currently registered
+  _suspendTO: null,
   KEY: 'amirhossein.music',
   timer: null,
-  step: 0,              // 16th-note counter
-  nextTime: 0,
   noiseBuf: null,
   _btn: null,
 
-  BPM: 92,
-  /* Andalusian cadence — Am  G  F  E — the classic minor-key progression.
-     Semitone offsets from A2 (45). */
-  PROG: [
-    { root: 45, third: 48, fifth: 52 },   // A  minor
-    { root: 43, third: 47, fifth: 50 },   // G  major
-    { root: 41, third: 45, fifth: 48 },   // F  major
-    { root: 40, third: 44, fifth: 47 }    // E  major
+  /* engine state */
+  _voices: null,        // live musical voices (pad tones, glass, UI sounds)
+  _infra: null,         // continuous sources (sub, air, LFOs)
+  _chordIdx: 0,
+  _nextChord: 0,
+  _nextGlass: 0,
+  zone: 'default',
+
+  /* D2-based progression, 18s per chord. Midi note numbers. */
+  CHORDS: [
+    [38, 45, 52, 57],   // Dsus2    D2  A2  E3  A3
+    [35, 42, 45, 52],   // Bm11     B1  F#2 A2  E3
+    [31, 38, 42, 49],   // Gmaj7#11 G1  D2  F#2 C#3
+    [33, 40, 50, 52]    // Asus4    A1  E2  D3  E3
   ],
-  /* 16th-note arpeggio pattern as indices into [root, third, fifth, octave] */
-  ARP: [0, 2, 1, 3, 2, 0, 3, 1, 0, 3, 1, 2, 3, 1, 2, 0],
+  CHORD_LEN: 18,
+
+  /* Glass-note registers per zone (D-major pentatonic, midi). */
+  SCALES: {
+    about:      [74, 81, 86],          // D5 A5 D6
+    skills:     [76, 78, 83],          // E5 F#5 B5
+    projects:   [81, 83, 86],          // A5 B5 D6
+    experience: [74, 78, 81],          // D5 F#5 A5
+    contact:    [74, 76, 81, 86],      // D5 E5 A5 D6
+    default:    [74, 76, 78, 81, 83, 86]
+  },
 
   hz(midi) { return 440 * Math.pow(2, (midi - 69) / 12); },
+  _cap() { return (typeof IS_MOBILE !== 'undefined' && IS_MOBILE) ? 10 : 16; },
+  _live() { return !!(this.on && this.ctx && this.ctx.state === 'running'); },
 
   /* ------------------------------------------------------------------ init */
   init() {
     this._btn = document.getElementById('musicBtn');
+    this._voices = new Set();
+    this._infra = new Set();
 
-    /* Remember the visitor's choice. Default is ON (background music), but if
-       they turned it off once, respect that on every later visit. */
-    try {
-      const saved = localStorage.getItem(this.KEY);
-      if (saved === 'off') this.on = false;
-      else if (saved === 'on') this.on = true;
-    } catch (e) { /* private mode / disabled storage: keep the default */ }
+    /* Sound is OFF unless a previous visit explicitly turned it on. */
+    try { this.on = localStorage.getItem(this.KEY) === 'on'; }
+    catch (e) { this.on = false; }
 
-    /* The AudioContext is built on the FIRST gesture, not now. Creating it
-       earlier just produces a suspended context plus a console warning on some
-       Androids. Because `on` defaults to true, that first gesture — the click
-       to enter the scene, or the first touch of the joystick — starts the loop
-       without the visitor having to find a button.
-
-       Capture phase: some parts of the UI stop propagation of their first
-       pointer/touch events; a bubble-phase listener on window would never see
-       them and the music would stay silent until the button was toggled
-       (the off→on Android bug). Capture sees every event first.
-
-       Only VALID activation events are listened to — touchend, pointerup,
-       click, keydown. The previous design also counted touchstart /
-       pointerdown and spent every listener with { once:true } while setting
-       a sticky `unlocked` flag: on Android a context created on touchstart
-       (e.g. the first grab of the joystick) is routinely born 'suspended',
-       so the flag claimed "unlocked", all listeners were gone, and the
-       music stayed silent until the button was toggled by hand. Now the
-       listeners STAY until the context reports 'running' for real, and
-       every later valid gesture (releasing the joystick is a touchend)
-       re-asserts resume(). */
+    /* Unlock listeners exist ONLY for a restored "on": the first valid
+       activation starts the engine, and the listeners STAY (capture phase,
+       so stopPropagation elsewhere cannot starve them) until the context
+       reports 'running' for real — a context born 'suspended' on Android
+       must not spend them. */
     this._unlockEvents = ['touchend', 'pointerup', 'click', 'keydown'];
     this._unlockHandler = async () => {
       if (!this.on) return;
@@ -120,12 +79,10 @@ const Audio2 = {
       if (this.ctx && this.ctx.state !== 'running') {
         try { await this.ctx.resume(); } catch (e) { /* not an activation the browser accepts yet — keep listening */ }
       }
-      if (this.ctx && this.ctx.state === 'running') this._removeUnlock();
+      if (this._unlocked()) this._removeUnlock();
       this._paint();
     };
-    this._unlockEvents.forEach(ev => {
-      addEventListener(ev, this._unlockHandler, { capture: true, passive: true });
-    });
+    if (this.on) this._armUnlock();
 
     if (this._btn) {
       this._btn.addEventListener('click', (e) => {
@@ -134,14 +91,12 @@ const Audio2 = {
       });
     }
 
-    /* Never keep playing into a pocket: a backgrounded tab on Android would
-       otherwise carry on burning battery. */
+    /* Never keep playing into a pocket: suspend in a hidden tab, resume
+       on return (also the way back from an iOS 'interrupted' state). */
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
       if (document.hidden) { if (this.ctx.state === 'running') this.ctx.suspend(); }
       else if (this.on && this.ctx.state !== 'running') {
-        /* Also the way back from iOS 'interrupted' (a call / Siri drops the
-           context out of 'running' without any gesture). */
         try { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* keep listening */ }
         this._paint();
       }
@@ -150,32 +105,53 @@ const Audio2 = {
     this._paint();
   },
 
+  _armUnlock() {
+    if (this._armed || !this._unlockEvents) return;
+    this._armed = true;
+    this._unlockEvents.forEach(ev => {
+      addEventListener(ev, this._unlockHandler, { capture: true, passive: true });
+    });
+  },
+
   /* "Unlocked" is not a flag we set — it is the context's real state. */
   _unlocked() { return !!(this.ctx && this.ctx.state === 'running'); },
 
   _removeUnlock() {
-    if (!this._unlockEvents || !this._unlockHandler) return;
+    if (!this._armed) return;
+    this._armed = false;
     this._unlockEvents.forEach(ev => {
       removeEventListener(ev, this._unlockHandler, { capture: true, passive: true });
     });
-    this._unlockEvents = null;
   },
 
   toggle() {
+    if (this._failed) return false;
     this.on = !this.on;
     try { localStorage.setItem(this.KEY, this.on ? 'on' : 'off'); }
     catch (e) { /* storage unavailable — the toggle still works for this visit */ }
 
     if (this.on) {
+      /* Synchronous inside the toggle click = a valid activation, so the
+         engine may start right here; resume() follows immediately. */
       if (!this.started) this._start();
-      else if (this.ctx) this.ctx.resume();
-      if (this.master && this.ctx) {
-        this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-        this.master.gain.setTargetAtTime(0.32, this.ctx.currentTime, 0.6);
+      if (this._failed) { this.on = false; this._paint(); return false; }
+      if (this._suspendTO) { clearTimeout(this._suspendTO); this._suspendTO = null; }
+      if (this.ctx) {
+        try { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* statechange will paint */ }
+        if (this.master) {
+          this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+          this.master.gain.setTargetAtTime(0.15, this.ctx.currentTime, 1.0);   // ~3s fade in
+        }
       }
-    } else if (this.master && this.ctx) {
+      if (!this._unlocked()) this._armUnlock();
+    } else if (this.ctx && this.master) {
       this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.35);
+      this.master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.4);      // ~1.2s fade out
+      if (this._suspendTO) clearTimeout(this._suspendTO);
+      this._suspendTO = setTimeout(() => {
+        this._suspendTO = null;
+        if (!this.on && this.ctx) this.ctx.suspend();   // silent context: stop burning battery
+      }, 1500);
     }
     this._paint();
     return this.on;
@@ -183,90 +159,160 @@ const Audio2 = {
 
   _paint() {
     if (!this._btn) return;
-    /* Three states, and the middle one matters: "on but not yet unlocked" is not
-       a failure, it is the browser waiting for a gesture. Saying MUSIC ON there
-       would be a lie, and saying MUSIC would look like it is off. */
-    const label = !this.on ? 'MUSIC OFF'
-      : (this._unlocked() ? 'MUSIC ON' : 'MUSIC ♪');
-    this._btn.textContent = label;
-    this._btn.classList.toggle('on', this.on && this._unlocked());
+    const running = this._unlocked();
+    this._btn.classList.toggle('on', this.on);
+    this._btn.classList.toggle('waiting', this.on && !running);
     this._btn.setAttribute('aria-pressed', this.on ? 'true' : 'false');
+    this._btn.setAttribute('aria-label', this.on ? 'Sound on' : 'Sound off');
+    if (this._failed) this._btn.setAttribute('aria-disabled', 'true');
+  },
+
+  _disable() {
+    this._failed = true;
+    if (this._btn) this._btn.setAttribute('aria-disabled', 'true');
   },
 
   /* ---------------------------------------------------------------- engine */
   _start() {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;                       // very old browser: silently skip
+    if (!AC) { this._disable(); return; }
 
     try {
       if (!this.ctx) this.ctx = new AC({ latencyHint: 'playback' });
     } catch (e) {
+      this._disable();
       return;
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.started) return;
+    const ctx = this.ctx;
 
-    // master chain: bus -> soft limiter -> out
-    this.master = this.ctx.createGain();
+    /* master chain: gain (0.15 working level) -> 9kHz lowpass -> gentle
+       compressor -> out */
+    this.master = ctx.createGain();
     this.master.gain.value = 0.0001;
+    const masterLP = ctx.createBiquadFilter();
+    masterLP.type = 'lowpass'; masterLP.frequency.value = 9000;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -20;
+    comp.ratio.value = 2.5;
+    comp.attack.value = 0.01;
+    comp.release.value = 0.25;
+    this.master.connect(masterLP);
+    masterLP.connect(comp);
+    comp.connect(ctx.destination);
+    this._chain = [this.master, masterLP, comp];
 
-    const comp = this.ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
-    comp.ratio.value = 5;
-    comp.attack.value = 0.005;
-    comp.release.value = 0.22;
+    this.noiseBuf = this._noise(2);
 
-    this.master.connect(comp);
-    comp.connect(this.ctx.destination);
-
-    /* A cheap plate-ish reverb: one convolver on a generated noise tail. Gives
-       the pads the wet slapback sound without shipping an impulse file. */
-    this.wet = this.ctx.createGain();
-    this.wet.gain.value = 0.30;
+    /* reverb: generated stereo impulse, 4.5s, darkened by a one-pole
+       lowpass inside the fill loop; wet 0.40 */
+    this.verbSend = ctx.createGain(); this.verbSend.gain.value = 1;
     try {
-      const conv = this.ctx.createConvolver();
-      conv.buffer = this._reverbTail(1.9);
-      this.wet.connect(conv);
-      conv.connect(this.master);
+      const conv = ctx.createConvolver();
+      conv.buffer = this._reverbIR(4.5);
+      const wet = ctx.createGain(); wet.gain.value = 0.40;
+      this.verbSend.connect(conv);
+      conv.connect(wet);
+      wet.connect(this.master);
+      this._verbNodes = [conv, wet];
     } catch (e) {
-      this.wet.connect(this.master);        // no convolver: run dry
+      this.verbSend.connect(this.master);       // no convolver: run dry
+      this._verbNodes = [];
     }
 
-    this.noiseBuf = this._noise(1.2);
+    /* ping-pong delay: L 0.43s / R 0.61s, feedback 0.33, darkened taps */
+    this.delayIn = ctx.createGain(); this.delayIn.gain.value = 1;
+    const dL = ctx.createDelay(1); dL.delayTime.value = 0.43;
+    const dR = ctx.createDelay(1); dR.delayTime.value = 0.61;
+    const fbL = ctx.createGain(); fbL.gain.value = 0.33;
+    const fbR = ctx.createGain(); fbR.gain.value = 0.33;
+    const dLP = ctx.createBiquadFilter();
+    dLP.type = 'lowpass'; dLP.frequency.value = 2200;
+    this.delayIn.connect(dL);
+    dL.connect(fbL); fbL.connect(dR);
+    dR.connect(fbR); fbR.connect(dL);
+    dL.connect(dLP); dR.connect(dLP);
+    dLP.connect(this.master);
+    dLP.connect(this.verbSend);
+    this._delayNodes = [dL, dR, fbL, fbR, dLP];
 
-    /* Slapback echo for the lead — the slapback delay tail. Dotted 8th at
-       the current tempo so the repeats lock into the groove. */
-    this.echo = this.ctx.createDelay(1);
-    this.echo.delayTime.value = 60 / this.BPM * 0.75;
-    const echoFb = this.ctx.createGain(); echoFb.gain.value = 0.30;
-    const echoWet = this.ctx.createGain(); echoWet.gain.value = 0.34;
-    this.echo.connect(echoFb); echoFb.connect(this.echo);
-    this.echo.connect(echoWet); echoWet.connect(this.master);
+    /* pad bus through a slowly breathing lowpass (0.03Hz, 500–1400Hz) */
+    this.padBus = ctx.createGain(); this.padBus.gain.value = 1;
+    this.padLP = ctx.createBiquadFilter();
+    this.padLP.type = 'lowpass'; this.padLP.frequency.value = 950; this.padLP.Q.value = 0.4;
+    this.padBus.connect(this.padLP);
+    this.padLP.connect(this.master);
+    const padLfo = ctx.createOscillator();
+    padLfo.frequency.value = 0.03;
+    const padLfoGain = ctx.createGain(); padLfoGain.gain.value = 450;
+    padLfo.connect(padLfoGain);
+    padLfoGain.connect(this.padLP.frequency);
+    padLfo.start();
+    this._infra.add({ srcs: [padLfo], nodes: [padLfoGain] });
 
-    this.step = 0;
-    this.nextTime = this.ctx.currentTime + 0.08;
-    /* setInterval + look-ahead scheduling, NOT one timer per note: timers are
-       throttled hard on mobile, so notes must be queued into the audio clock
-       well before they sound or the groove stutters. */
-    this.timer = setInterval(() => this._pump(), 40);
+    /* sub drone: D1 sine, always under the progression */
+    const sub = ctx.createOscillator();
+    sub.type = 'sine'; sub.frequency.value = this.hz(26);
+    const subGain = ctx.createGain(); subGain.gain.value = 0.05;
+    sub.connect(subGain); subGain.connect(this.master);
+    sub.start();
+    this._infra.add({ srcs: [sub], nodes: [subGain] });
+
+    /* air: looped noise through a 1.2kHz bandpass, breathing at 0.05Hz */
+    const air = ctx.createBufferSource();
+    air.buffer = this.noiseBuf; air.loop = true;
+    const airBP = ctx.createBiquadFilter();
+    airBP.type = 'bandpass'; airBP.frequency.value = 1200; airBP.Q.value = 0.4;
+    const airGain = ctx.createGain(); airGain.gain.value = 0.004;
+    air.connect(airBP); airBP.connect(airGain); airGain.connect(this.master);
+    const airLfo = ctx.createOscillator();
+    airLfo.frequency.value = 0.05;
+    const airLfoGain = ctx.createGain(); airLfoGain.gain.value = 0.002;
+    airLfo.connect(airLfoGain);
+    airLfoGain.connect(airGain.gain);
+    air.start(); airLfo.start();
+    this._infra.add({ srcs: [air, airLfo], nodes: [airBP, airGain, airLfoGain] });
+
+    /* scheduler: 250ms interval, 2s look-ahead on the audio clock */
+    this._chordIdx = 0;
+    this._nextChord = ctx.currentTime + 0.1;
+    this._nextGlass = ctx.currentTime + 3 + Math.random() * 5;
+    this.timer = setInterval(() => this._tick(), 250);
     this.started = true;
 
-    /* Paint from the real state from now on, and retire the activation
-       listeners the moment we are truly running (checked here on every
-       statechange, not just inside the gesture handler). */
-    if (this.ctx && !this._stateWired) {
+    if (!this._stateWired) {
       this._stateWired = true;
-      this.ctx.addEventListener('statechange', () => {
-        if (this.ctx.state === 'running') this._removeUnlock();
+      ctx.addEventListener('statechange', () => {
+        if (this._unlocked()) this._removeUnlock();
         this._paint();
       });
     }
 
-    this.master.gain.setTargetAtTime(0.32, this.ctx.currentTime, 0.8);
+    this.master.gain.setTargetAtTime(0.15, ctx.currentTime, 1.0);
+    if (ctx.state === 'suspended') {
+      try { const r = ctx.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* gesture handler will retry */ }
+    }
   },
 
+  /* Full teardown: timer cleared, every source stopped and disconnected. */
   stop() {
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    if (this._suspendTO) { clearTimeout(this._suspendTO); this._suspendTO = null; }
+    const kill = (set) => {
+      if (!set) return;
+      set.forEach(v => {
+        v.srcs.forEach(s => { try { s.stop(); } catch (e) { /* already stopped */ } });
+        v.nodes.forEach(n => { try { n.disconnect(); } catch (e) { /* already gone */ } });
+      });
+      set.clear();
+    };
+    kill(this._voices);
+    kill(this._infra);
+    [this.padBus, this.padLP, this.verbSend, this.delayIn,
+     ...(this._chain || []), ...(this._verbNodes || []), ...(this._delayNodes || [])]
+      .forEach(n => { if (n) { try { n.disconnect(); } catch (e) { /* already gone */ } } });
     this.started = false;
+    this._paint();
   },
 
   _noise(sec) {
@@ -277,204 +323,159 @@ const Audio2 = {
     return buf;
   },
 
-  _reverbTail(sec) {
-    const n = Math.floor(this.ctx.sampleRate * sec);
-    const buf = this.ctx.createBuffer(2, n, this.ctx.sampleRate);
+  _reverbIR(sec) {
+    const sr = this.ctx.sampleRate;
+    const n = Math.floor(sr * sec);
+    const buf = this.ctx.createBuffer(2, n, sr);
     for (let c = 0; c < 2; c++) {
       const d = buf.getChannelData(c);
+      let lp = 0;
       for (let i = 0; i < n; i++) {
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6);
+        const white = Math.random() * 2 - 1;
+        lp += 0.18 * (white - lp);                    // one-pole lowpass: dark tail
+        d[i] = lp * Math.exp(-3.2 * (i / n)) * 1.4;   // exponential decay, gain-compensated
       }
     }
     return buf;
   },
 
-  /* look-ahead scheduler: queue every 16th that falls inside the next 120ms */
-  _pump() {
+  /* ------------------------------------------------------------- scheduler */
+  _tick() {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const spb = 60 / this.BPM;
-    const s16 = spb / 4;
-    while (this.nextTime < this.ctx.currentTime + 0.12) {
-      this._schedule(this.step, this.nextTime, s16);
-      this.step = (this.step + 1) % 128;      // 8 bars of 16ths
-      this.nextTime += s16;
+    const now = this.ctx.currentTime;
+    const ahead = now + 2;
+    /* After a long suspend the audio clock froze while the timeline did
+       not drift with it — resync instead of bursting catch-up chords. */
+    if (this._nextChord < now - 1) this._nextChord = now + 0.05;
+    if (this._nextGlass < now - 1) this._nextGlass = now + 0.5;
+    while (this._nextChord < ahead) {
+      this._chord(this.CHORDS[this._chordIdx], this._nextChord);
+      this._chordIdx = (this._chordIdx + 1) % this.CHORDS.length;
+      this._nextChord += this.CHORD_LEN;
+    }
+    while (this._nextGlass < ahead) {
+      const t = Math.max(this._nextGlass, now + 0.03);
+      this._glass(t);
+      this._nextGlass = t + 6 + Math.random() * 8;
     }
   },
 
-  _schedule(step, t, s16) {
-    const bar = Math.floor(step / 16) % 8;
-    const chord = this.PROG[Math.floor(bar / 2) % 4];
-    const inBar = step % 16;
-    const secondHalf = bar >= 4;             // lifts the arp an octave
-
-    /* ── drums ─────────────────────────────────────────────────────────── */
-    if (inBar % 8 === 0) this._kick(t);
-    if (inBar === 4 || inBar === 12) this._snare(t);
-    if (inBar % 2 === 0) this._hat(t, inBar % 4 === 0 ? 0.10 : 0.055);
-
-    /* ── bass: pulsing eighths — root on the beat, sub drop offbeat ───── */
-    if (inBar % 2 === 0) {
-      const onBeat = inBar % 4 === 0;
-      const note = onBeat ? chord.root - 12 : chord.root - 24;
-      this._bass(t, this.hz(note), s16 * (onBeat ? 3.2 : 1.8));
-    }
-
-    /* ── arpeggio: 16ths ──────────────────────────────────────────────── */
-    const deg = this.ARP[inBar];
-    const tones = [chord.root, chord.third, chord.fifth, chord.root + 12];
-    const midi = tones[deg] + 12 + (secondHalf ? 12 : 0);
-    // filter sweep follows position in the 8-bar phrase
-    const sweep = 900 + Math.sin((step / 128) * Math.PI * 2) * 700;
-    this._arp(t, this.hz(midi), s16 * 0.9, sweep);
-
-    /* ── lead: one note per chord change — the Andalusian descent A G F E
-       across the four 2-bar sections, sent through the slapback echo ─── */
-    if (inBar === 0 && bar % 2 === 0) {
-      this._lead(t, this.hz(chord.root + 24), s16 * 7);
-    }
-
-    /* ── pad: one long chord per 2-bar section ────────────────────────── */
-    if (inBar === 0 && bar % 2 === 0) {
-      this._pad(t, chord, s16 * 32);
-    }
-  },
-
-  /* ------------------------------------------------------------- voices */
-  _bass(t, f, dur) {
-    const o = this.ctx.createOscillator();
-    const o2 = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    const lp = this.ctx.createBiquadFilter();
-    o.type = 'sawtooth'; o2.type = 'sawtooth';
-    o.frequency.value = f;
-    o2.frequency.value = f * 1.002;          // tighter detune = colder, less chorus
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(180, t);
-    lp.frequency.linearRampToValueAtTime(440, t + 0.06);
-    lp.frequency.linearRampToValueAtTime(160, t + dur);
-    lp.Q.value = 7;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.24, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.master);
-    o.start(t); o2.start(t);
-    o.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
-  },
-
-  _arp(t, f, dur, cut) {
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    const bp = this.ctx.createBiquadFilter();
-    o.type = 'square';
-    o.frequency.value = f;
-    bp.type = 'lowpass';
-    bp.frequency.setValueAtTime(cut, t);
-    bp.Q.value = 9;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.070, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(bp); bp.connect(g);
-    g.connect(this.master);
-    g.connect(this.wet);
-    o.start(t); o.stop(t + dur + 0.02);
-  },
-
-  /* Sparse saw lead with a slapback echo — the lead voice. */
-  _lead(t, f, dur) {
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    const lp = this.ctx.createBiquadFilter();
-    o.type = 'square';                   // square = colder, 8-bit lead
-    o.frequency.value = f;
-    lp.type = 'lowpass';
-    lp.frequency.value = 3000;
-    lp.Q.value = 3;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.060, t + 0.02);
-    g.gain.setValueAtTime(0.060, t + dur * 0.6);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(lp); lp.connect(g);
-    g.connect(this.master);
-    g.connect(this.wet);
-    if (this.echo) g.connect(this.echo);
-    o.start(t); o.stop(t + dur + 0.12);
-  },
-
-  _pad(t, chord, dur) {
-    [chord.root, chord.third, chord.fifth, chord.root + 12].forEach((m, i) => {
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.value = this.hz(m) * (i % 2 ? 1.002 : 0.998);  // tighter detune
-      const lp = this.ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 1100;                              // darker, colder bed
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.020, t + dur * 0.35);   // slow swell
-      g.gain.linearRampToValueAtTime(0.0001, t + dur);
-      o.connect(lp); lp.connect(g);
-      g.connect(this.master);
-      g.connect(this.wet);
-      o.start(t); o.stop(t + dur + 0.05);
+  _track(voice) {
+    this._voices.add(voice);
+    let ended = 0;
+    voice.srcs.forEach(s => {
+      s.onended = () => {
+        if (++ended < voice.srcs.length) return;
+        voice.nodes.forEach(n => { try { n.disconnect(); } catch (e) { /* already gone */ } });
+        this._voices.delete(voice);
+      };
     });
   },
 
-  _kick(t) {
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(128, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.13);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.34, t + 0.005);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.20);
-    o.connect(g); g.connect(this.master);
-    o.start(t); o.stop(t + 0.22);
+  /* One pad tone: sine + triangle detuned ±4 cents, 5s attack, sustain to
+     the chord boundary, 6s release — consecutive chords overlap into the
+     crossfade. */
+  _chord(tones, T) {
+    tones.forEach((m, i) => {
+      if (this._voices.size >= this._cap()) return;
+      const ctx = this.ctx;
+      const g = ctx.createGain();
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = tones.length > 1 ? -0.4 + (i / (tones.length - 1)) * 0.8 : 0;
+      const oS = ctx.createOscillator();
+      oS.type = 'sine'; oS.frequency.value = this.hz(m); oS.detune.value = -4;
+      const oT = ctx.createOscillator();
+      oT.type = 'triangle'; oT.frequency.value = this.hz(m); oT.detune.value = 4;
+      const gT = ctx.createGain(); gT.gain.value = 0.5;
+      oS.connect(g);
+      oT.connect(gT); gT.connect(g);
+      g.connect(pan); pan.connect(this.padBus);
+      const peak = 0.12;
+      g.gain.setValueAtTime(0.0001, T);
+      g.gain.linearRampToValueAtTime(peak, T + 5);
+      g.gain.setValueAtTime(peak, T + this.CHORD_LEN);
+      g.gain.linearRampToValueAtTime(0.0001, T + this.CHORD_LEN + 6);
+      oS.start(T); oT.start(T);
+      oS.stop(T + this.CHORD_LEN + 6.2); oT.stop(T + this.CHORD_LEN + 6.2);
+      this._track({ srcs: [oS, oT], nodes: [g, pan, gT] });
+    });
   },
 
-  _snare(t) {
-    const s = this.ctx.createBufferSource();
-    s.buffer = this.noiseBuf;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass'; bp.frequency.value = 1750; bp.Q.value = 0.8;
-    const g = this.ctx.createGain();
+  /* A single glass note: sine fundamental + a 2.01 partial, 3.5s decay,
+     random pan, sent to the ping-pong delay and the reverb. */
+  _glass(t) {
+    if (this._voices.size >= this._cap()) return;
+    const ctx = this.ctx;
+    const scale = this.SCALES[this.zone] || this.SCALES.default;
+    const f = this.hz(scale[Math.floor(Math.random() * scale.length)]);
+    const vel = 0.015 + Math.random() * 0.025;
+    const o = ctx.createOscillator();
+    o.type = 'sine'; o.frequency.value = f;
+    const o2 = ctx.createOscillator();
+    o2.type = 'sine'; o2.frequency.value = f * 2.01;
+    const g2 = ctx.createGain(); g2.gain.value = 0.25;
+    const g = ctx.createGain();
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.random() * 1.4 - 0.7;
+    o.connect(g);
+    o2.connect(g2); g2.connect(g);
+    g.connect(pan);
+    pan.connect(this.master);
+    if (this.delayIn) pan.connect(this.delayIn);
+    if (this.verbSend) pan.connect(this.verbSend);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.14, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-    s.connect(bp); bp.connect(g);
-    g.connect(this.master);
-    g.connect(this.wet);
-    s.start(t); s.stop(t + 0.18);
+    g.gain.linearRampToValueAtTime(vel, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 3.5);
+    o.start(t); o2.start(t);
+    o.stop(t + 3.6); o2.stop(t + 3.6);
+    this._track({ srcs: [o, o2], nodes: [g, pan, g2] });
   },
 
-  _hat(t, level) {
-    const s = this.ctx.createBufferSource();
-    s.buffer = this.noiseBuf;
-    s.playbackRate.value = 1.7;
-    const hp = this.ctx.createBiquadFilter();
-    hp.type = 'highpass'; hp.frequency.value = 7800;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(level, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-    s.connect(hp); hp.connect(g); g.connect(this.master);
-    s.start(t); s.stop(t + 0.06);
-  },
-
-  /* A short rising blip for the card zoom, so the UI has a voice too. */
+  /* ------------------------------------------------------------ UI sounds */
+  /* Soft sine blip for the lightbox: 660 -> 520Hz, reversed on close. */
   blip(up) {
-    if (!this.ctx || !this.on || this.ctx.state !== 'running') return;
-    const t = this.ctx.currentTime;
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(up ? 420 : 900, t);
-    o.frequency.exponentialRampToValueAtTime(up ? 1250 : 300, t + 0.13);
+    if (!this._live()) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(up ? 660 : 520, t);
+    o.frequency.exponentialRampToValueAtTime(up ? 520 : 660, t + 0.11);
+    const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.11, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
-    o.connect(g); g.connect(this.master); g.connect(this.wet);
-    o.start(t); o.stop(t + 0.19);
+    g.gain.linearRampToValueAtTime(0.03, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + 0.13);
+    this._track({ srcs: [o], nodes: [g] });
+  },
+
+  /* Flight whoosh: bandpass noise sweeping 280 -> 1600 -> 350Hz across
+     the flight's duration, barely-there peak. Called by World.flyTo. */
+  whoosh(dur) {
+    if (!this._live()) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.Q.value = 1.1;
+    bp.frequency.setValueAtTime(280, t);
+    bp.frequency.exponentialRampToValueAtTime(1600, t + dur * 0.45);
+    bp.frequency.exponentialRampToValueAtTime(350, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.018, t + dur * 0.4);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    src.connect(bp); bp.connect(g); g.connect(this.master);
+    if (this.verbSend) g.connect(this.verbSend);
+    src.start(t); src.stop(t + dur + 0.05);
+    this._track({ srcs: [src], nodes: [bp, g] });
+  },
+
+  /* World.flyTo reports the destination here; the glass register follows. */
+  setZone(id) {
+    this.zone = this.SCALES[id] ? id : 'default';
   }
 };
 

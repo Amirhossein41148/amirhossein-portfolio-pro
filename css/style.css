@@ -159,6 +159,17 @@ body.flying .nav-item:not(.active){opacity:.45}
   font-family:var(--f-head);font-size:.52rem;letter-spacing:.08em;
   color:var(--txt);transition:.2s;white-space:nowrap;
 }
+
+/* speaker icon toggle: waves when on, slash when off, a dim pulse while
+   on-but-suspended (waiting for the context to run) */
+.chip.icon{width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.chip.icon .wv{display:none}
+.chip.icon.on .wv{display:block}
+.chip.icon .slash{display:block}
+.chip.icon.on .slash{display:none}
+.chip.icon.waiting{animation:sndPulse 1.6s ease-in-out infinite}
+@keyframes sndPulse{0%,100%{opacity:1}50%{opacity:.45}}
+@media (pointer:coarse){.chip.icon{width:40px;height:40px}}
 /* Touch targets: `touch-action:manipulation` removes the 300ms tap delay and
    stops a double-tap being read as zoom. Every tappable control needs it or a
    phone feels broken even when the handler is wired correctly.
