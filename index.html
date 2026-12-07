@@ -232,10 +232,6 @@
 </head>
 <body>
 
-<!-- ░░ custom cursor (desktop only) ░░ -->
-<div class="cursor" id="cursor"></div>
-<div class="cursor-dot" id="cursorDot"></div>
-
 <!-- ░░ loader ░░ -->
 <div class="loader" id="loader">
   <div class="loader-inner">
@@ -244,13 +240,11 @@
     <div class="load-track"><i id="loadBar"></i></div>
     <p class="load-stat" id="loadStat">Booting…</p>
   </div>
-  <div class="scanlines"></div>
   <div class="vignette"></div>
 </div>
 
 <!-- ░░ 3D canvas ░░ -->
 <canvas id="scene"></canvas>
-<div class="scanlines slim"></div>
 <div class="vignette"></div>
 
 <!-- ░░ HUD ░░ -->
@@ -263,9 +257,8 @@
     </div>
     <nav class="nav" id="nav"></nav>
     <div class="topright">
-      <button class="chip" id="musicBtn" title="Music (M)" aria-pressed="false">MUSIC</button>
-      <button class="chip" id="bloomBtn" title="Toggle effects (B)">FX ON</button>
-      <button class="chip" id="helpBtn" title="Controls (H)">?</button>
+      <button class="chip" id="musicBtn" title="Music (M)" aria-label="Toggle music" aria-pressed="false">MUSIC</button>
+      <button class="chip" id="helpBtn" title="Controls (H)" aria-label="Help and controls">?</button>
     </div>
   </header>
 
@@ -350,6 +343,9 @@
     </table>
     <h3>TIP</h3>
     <p>Walk into a glowing pillar and its panel opens by itself. The card stands always turn to face you, so text is never reversed. Tap or click any card — in a panel or out in the gallery ring — to blow it up in the middle of the screen.</p>
+    <h3>DISPLAY</h3>
+    <p>Reduce visual effects (post-processing) if the scene feels heavy on your device. Shortcut: <b>B</b>.</p>
+    <button class="btn" id="fxToggle" aria-pressed="false">Reduce effects: Off</button>
     <button class="btn" onclick="document.getElementById('help').classList.remove('open')">GOT IT</button>
   </div>
 </div>

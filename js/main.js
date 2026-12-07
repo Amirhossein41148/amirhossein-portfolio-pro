@@ -182,9 +182,7 @@
 
     if (e.code === 'KeyB') {
       const on = World.toggleBloom();
-      const b = document.getElementById('bloomBtn');
-      b.textContent = on ? 'FX ON' : 'FX OFF';
-      b.classList.toggle('off', !on);
+      if (window.UI && UI.syncFx) UI.syncFx(on);
     }
 
     if (e.code === 'KeyH' || e.code === 'Slash') {

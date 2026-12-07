@@ -17,8 +17,7 @@ const UI = {
       hint: $('#hint'), lockNote: $('#lockNote'),
       minimap: $('#minimap'), coords: $('#coords'), fps: $('#fps'), zone: $('#zone'),
       tierline: $('#tierline'), radar: $('#radar'),
-      cursor: $('#cursor'), dot: $('#cursorDot'),
-      bloomBtn: $('#bloomBtn'), helpBtn: $('#helpBtn'), help: $('#help'),
+      fxToggle: $('#fxToggle'), helpBtn: $('#helpBtn'), help: $('#help'),
       joy: $('#joy'), joyKnob: $('#joyKnob'), joyWrap: $('#joyWrap'),
       sprintBtn: $('#sprintBtn'), lookPad: $('#lookPad'), mobileBar: $('#mobileBar')
     };
@@ -26,9 +25,9 @@ const UI = {
     this.minimapCtx = this.el.minimap.getContext('2d');
     this._sizeMinimap();
     addEventListener('resize', () => this._sizeMinimap());
+    if (new URLSearchParams(location.search).get('debug') === '1') document.body.classList.add('debug');
     this._buildNav();
     this._buildPanels();
-    this._wireCursor();
     this._wireButtons();
     if (IS_MOBILE) this._enableMobile();
   },
@@ -71,7 +70,7 @@ const UI = {
       const a = document.createElement('button');
       a.className = 'nav-item';
       a.dataset.section = n.id;
-      a.innerHTML = `<span class="nav-key">${i + 1}</span>${n.label}`;
+      a.textContent = n.label;
       a.addEventListener('click', () => { World.teleportTo(n.id); this.openPanel(n.id); });
       frag.appendChild(a);
     });
@@ -85,12 +84,11 @@ const UI = {
   },
 
   /* ------------------------------------------------------------ panels */
-  _panelShell(id, title, statusText, dotClass, bodyHTML) {
+  _panelShell(id, title, bodyHTML) {
     return `
       <section class="panel" id="panel-${id}" data-panel="${id}" aria-hidden="true">
         <header class="panel-head">
-          <h2>// ${title}</h2>
-          <div class="panel-status"><i class="dot ${dotClass}"></i><span>${statusText}</span></div>
+          <h2>${title}</h2>
           <button class="panel-x" data-close aria-label="close">✕</button>
         </header>
         <div class="panel-body">${bodyHTML}</div>
@@ -102,7 +100,7 @@ const UI = {
     const html = [];
 
     /* ABOUT — 500x500 profile slot */
-    html.push(this._panelShell('about', 'USER_PROFILE', 'ONLINE', 'online', `
+    html.push(this._panelShell('about', 'About', `
       <div class="idcard">
         <div class="avatar-wrap">
           <span class="avatar-ring"></span>
@@ -119,9 +117,9 @@ const UI = {
           </div>
         </div>
       </div>
-      <h4 class="sub">// BIO</h4>
+      <h4 class="sub">Bio</h4>
       ${D.identity.bio.map(p => `<p class="bio">${p}</p>`).join('')}
-      <h4 class="sub">// SKILL_MATRIX</h4>
+      <h4 class="sub">Skills</h4>
       <div class="skills">
         ${D.skills.map(s => `
           <div class="skill">
@@ -131,7 +129,7 @@ const UI = {
       </div>`));
 
     /* SKILLS — 600x800 professional cards, ringed around the SKILLS pillar */
-    html.push(this._panelShell('skills', 'SKILLS_&_STACK', 'PROFICIENT', 'skills', `
+    html.push(this._panelShell('skills', 'Skills', `
       <p class="hintline">Skill stands ring the <b>SKILLS</b> pillar in-world. Cards always turn to face you.</p>
       <div class="grid2 card-grid">
         ${D.cards.skills.map(g => `
@@ -146,7 +144,7 @@ const UI = {
       </div>`));
 
     /* EXPERIENCE — credentials, track record and focus areas */
-    html.push(this._panelShell('experience', 'EXPERIENCE', 'VERIFIED', 'experience', `
+    html.push(this._panelShell('experience', 'Experience', `
       ${D.experience.map(x => `
         <article class="proj">
           <div class="proj-head"><h4>${x.title}</h4></div>
@@ -157,7 +155,7 @@ const UI = {
       <div class="plats">${D.focus.map(f => `<span class="plat">${f}</span>`).join('')}</div>`));
 
     /* PROJECTS */
-    html.push(this._panelShell('projects', 'PROJECTS', 'SHIPPING', 'project', `
+    html.push(this._panelShell('projects', 'Projects', `
       ${D.projects.map(p => `
         <article class="proj" style="--accent:${p.accent}">
           <div class="proj-head"><h4>${p.name}</h4><span class="ver">${p.version}</span></div>
@@ -182,7 +180,7 @@ const UI = {
       </a>`));
 
     /* CONTACT */
-    html.push(this._panelShell('contact', 'CONTACT', 'REACHABLE', 'contact', `
+    html.push(this._panelShell('contact', 'Contact', `
       <div class="grid2">
         ${D.contact.map(c => `
           <a class="card contact" href="${c.href}" target="_blank" rel="noopener">
@@ -276,24 +274,17 @@ const UI = {
     this.el.zone.textContent = 'OPEN PLAZA';
   },
 
-  /* ------------------------------------------------------------ cursor */
-  _wireCursor() {
-    if (IS_MOBILE) return;
-    addEventListener('mousemove', e => {
-      this.el.cursor.style.transform = `translate(${e.clientX - 13}px,${e.clientY - 13}px)`;
-      this.el.dot.style.transform = `translate(${e.clientX - 2.5}px,${e.clientY - 2.5}px)`;
-    });
-    document.addEventListener('mouseover', e => {
-      const int = e.target.closest('a,button,.card,.nav-item');
-      this.el.cursor.classList.toggle('big', !!int);
-    });
+  /* The effects toggle lives in the help overlay (the topbar stays clean);
+     the B shortcut calls syncFx too, so the label never drifts. */
+  syncFx(on) {
+    if (!this.el.fxToggle) return;
+    this.el.fxToggle.textContent = on ? 'Reduce effects: Off' : 'Reduce effects: On';
+    this.el.fxToggle.setAttribute('aria-pressed', on ? 'false' : 'true');
   },
 
   _wireButtons() {
-    this.el.bloomBtn.addEventListener('click', () => {
-      const on = World.toggleBloom();
-      this.el.bloomBtn.textContent = on ? 'FX ON' : 'FX OFF';
-      this.el.bloomBtn.classList.toggle('off', !on);
+    this.el.fxToggle.addEventListener('click', () => {
+      this.syncFx(World.toggleBloom());
     });
     this.el.helpBtn.addEventListener('click', () => this.el.help.classList.toggle('open'));
     this.el.help.addEventListener('click', e => {
@@ -308,8 +299,6 @@ const UI = {
     const suppress = locked || !!this.current;
     this.el.lockNote.classList.toggle('hidden', suppress);
     this.el.hint.classList.toggle('dim', locked);
-    this.el.cursor.classList.toggle('hidden', locked);
-    this.el.dot.classList.toggle('hidden', locked);
   },
 
   /* ═════════════════════════ MOBILE CONTROLS ═════════════════════════
