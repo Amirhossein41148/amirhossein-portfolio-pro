@@ -1,5 +1,5 @@
 /* =========================================================================
-   POSTERS — procedurally drawn neon card art on <canvas>.
+   POSTERS — procedurally drawn card art on <canvas>.
    No external images: everything is generated at runtime, so nothing can
    404, hotlink-block, or leak a tracking request. Each function returns a
    canvas that is used BOTH in the DOM cards and as a the 3D engine texture.
@@ -85,7 +85,7 @@ const P = {
 
 /* ═══════════════ PROFESSIONAL CARDS (600x800, 3:4) ═════════════════════
    One parametric renderer for every skills / projects gallery card: a dark
-   neon scene, a glowing monogram, orbit rings and a captioned footer. The
+   dark scene, a glowing monogram, orbit rings and a captioned footer. The
    per-card specs live here; the content itself lives in js/data.js. */
 
 const PRO_CARD_SPECS = {
@@ -156,7 +156,7 @@ function drawProfile(ctx, W, H) {
   ctx.quadraticCurveTo(cx - s * 1.55, cy + s * 0.80, cx, cy + s * 0.70);
   ctx.quadraticCurveTo(cx + s * 1.55, cy + s * 0.80, cx + s * 1.75, H);
   ctx.closePath(); ctx.fill();
-  // neon collar
+  // collar
   P.glow(ctx, '#00f5ff', 18, () => {
     ctx.strokeStyle = '#00f5ff'; ctx.lineWidth = Math.max(2, s * 0.075);
     ctx.beginPath();
@@ -174,7 +174,7 @@ function drawProfile(ctx, W, H) {
   ctx.quadraticCurveTo(cx - s * 0.55, cy - s * 0.55, cx - s * 0.92, cy - s * 0.30);
   ctx.fill();
   P.avatarFace(ctx, cx, cy - s * 0.10, s * 0.70);
-  // cyber visor glow across the eyes
+  // visor glow across the eyes
   P.glow(ctx, '#00f5ff', 22, () => {
     ctx.fillStyle = 'rgba(0,245,255,.20)';
     ctx.fillRect(cx - s * 0.92, cy - s * 0.34, s * 1.84, s * 0.30);
@@ -226,7 +226,7 @@ function makePoster(key, W = 600, H = 900) {
 
    makeCard(key, src, W, H, onReady, opts)
      onReady(canvas, usedImage)  fires once the decision is made
-     opts.decor       { title, sub, accent } — repaints the neon frame and
+     opts.decor       { title, sub, accent } — repaints the frame and
                       caption on top of your photo so it still reads as a card
      opts.forTexture  true when the canvas will be uploaded to GPU 3D. Enables
                       the taint check below, which is REQUIRED for the 3D engine.
@@ -372,7 +372,7 @@ function makeCard(key, src, W, H, onReady, opts) {
         drawFallback();                                    // never leave it half-drawn
         return done(false);
       }
-      // keep the neon frame + caption on top of your photo
+      // keep the frame + caption on top of your photo
       if (opts.decor) decorate(ctx, W, H, opts.decor);
       else if (typeof cv._decorate === 'function') cv._decorate(ctx, W, H);
       done(true);

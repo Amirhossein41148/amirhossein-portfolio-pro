@@ -869,7 +869,7 @@ body.lightbox-open .joy-wrap{opacity:.25;pointer-events:none;transition:opacity 
 }
 
 /* a card you can tap should look tappable — but the OS arrow must NOT
-   replace the custom neon cursor over the shelf (that was the bug where
+   replace the custom cursor over the shelf (that was the bug where
    the Windows cursor popped up over gallery cards) */
 .card.art{cursor:none}
 body.is-mobile .card.art{cursor:auto}

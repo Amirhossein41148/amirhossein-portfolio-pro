@@ -30,8 +30,8 @@ const DATA = {
     email: 'AmirhosseinSafaeiOG@gmail.com',
     bio: [
       'Video editor and motion designer with 4+ years in Adobe Premiere Pro and Photoshop, and 1+ year in After Effects — motion graphics, VFX compositing and complete project delivery for clients.',
-      'Digital creator: builder of Harmonia, a cyberpunk-styled music player shipping on Linux, Windows and Android.',
-      'This portfolio is an interactive 3D showcase of that work — walk the plaza, open a pillar, and browse the cards.'
+      'Digital creator: builder of Harmonia, a music player with a dark-themed UI, shipping on Linux, Windows and Android.',
+      'This portfolio is an interactive 3D showcase of that work — walk through the scene and browse the cards.'
     ],
     stats: [
       { label: 'EDITING',  value: '4+ YRS' },
@@ -54,30 +54,30 @@ const DATA = {
      js/photos.js as a data URI (which is what actually displays everywhere). */
   cards: {
     skills: [
-      { key:'premiere',    icon:'✂', title:'PREMIERE PRO',   sub:'Video Editing',
+      { key:'premiere',    title:'PREMIERE PRO',   sub:'Video Editing',
         note:'4+ years — cuts, colour, sound design and full delivery',
         img:'assets/cards/premiere-pro.jpg',
         accent:0x9999ff, css:'#9999ff' },
-      { key:'photoshop',   icon:'▦', title:'PHOTOSHOP',      sub:'Image & Design',
+      { key:'photoshop',   title:'PHOTOSHOP',      sub:'Image & Design',
         note:'Compositing, retouching, thumbnails and key art',
         img:'assets/cards/photoshop.jpg',
         accent:0x31a8ff, css:'#31a8ff' },
-      { key:'afterfx',     icon:'▶', title:'AFTER EFFECTS',  sub:'Motion Graphics · VFX',
+      { key:'afterfx',     title:'AFTER EFFECTS',  sub:'Motion Graphics · VFX',
         note:'1+ year — titles, VFX compositing and animation',
         img:'assets/cards/after-effects.jpg',
         accent:0xd291ff, css:'#d291ff' },
-      { key:'motion',      icon:'✦', title:'MOTION DESIGN',  sub:'Animation & Visual Rhythm',
+      { key:'motion',      title:'MOTION DESIGN',  sub:'Animation & Visual Rhythm',
         note:'Kinetic type, transitions and reactive visuals',
         img:'assets/cards/motion-design.jpg',
         accent:0xff5c8a, css:'#ff5c8a' }
     ],
     projects: [
-      { key:'harmonia',    icon:'♪', title:'HARMONIA',       sub:'Music Player · v3.0.0',
-        note:'Cyberpunk-styled music player for Linux, Windows and Android',
+      { key:'harmonia',    title:'HARMONIA',       sub:'Music Player · v3.0.0',
+        note:'Music player with a dark-themed UI for Linux, Windows and Android',
         img:'assets/cards/harmonia.jpg',
         accent:0x00f5ff, css:'#00f5ff' },
-      { key:'portfolio3d', icon:'⬢', title:'3D PORTFOLIO',   sub:'Interactive 3D Showcase',
-        note:'This walkable cyberpunk plaza — a real-time 3D portfolio experience',
+      { key:'portfolio3d', title:'3D PORTFOLIO',   sub:'Interactive 3D Showcase',
+        note:'This walkable 3D scene — a real-time 3D portfolio experience',
         img:'assets/cards/3d-portfolio.jpg',
         accent:0xbf00ff, css:'#bf00ff' }
     ]
@@ -88,7 +88,7 @@ const DATA = {
     {
       name: 'HARMONIA',
       version: 'v3.0.0',
-      desc: 'A single-file music player with a cyberpunk-inspired interface. Playlists, keyboard-driven navigation and a reactive visualiser.',
+      desc: 'A single-file music player with a dark-themed interface. Playlists, keyboard-driven navigation and a reactive visualiser.',
       platforms: ['Linux', 'Windows', 'Android'],
       url: 'https://github.com/Amirhossein41148/Harmonia',
       accent: '#00f5ff'
@@ -96,7 +96,7 @@ const DATA = {
     {
       name: '3D PORTFOLIO',
       version: 'INTERACTIVE SHOWCASE',
-      desc: 'A walkable real-time 3D portfolio plaza: glowing pillar zones, billboarded gallery rings, Canvas2D artwork, a Web Audio synth and full desktop + mobile controls. An interactive showcase of editing, motion-design and creative-tech work.',
+      desc: 'A walkable real-time 3D portfolio: five walk-to sections, billboarded gallery rings, Canvas2D artwork, a Web Audio synth and full desktop + mobile controls. An interactive showcase of editing, motion-design and creative-tech work.',
       platforms: ['Web', 'Interactive 3D'],
       url: 'https://github.com/Amirhossein41148/amirhossein-portfolio-pro',
       accent: '#bf00ff'
@@ -118,7 +118,7 @@ const DATA = {
       title: 'CREATIVE TECH PROJECTS',
       meta: 'HARMONIA · INTERACTIVE 3D PORTFOLIO',
       points: [
-        'Harmonia: a cyberpunk-styled music player shipped for Linux, Windows and Android.',
+        'Harmonia: a music player with a dark-themed UI, shipped for Linux, Windows and Android.',
         'This portfolio: an interactive 3D showcase presenting editing and motion work in a walkable plaza.',
         'Ongoing creative-tech experiments published as open source on GitHub.'
       ]
@@ -136,9 +136,9 @@ const DATA = {
   focus: ['Motion graphics & VFX', 'Video editing for creators & brands', 'Creative tech & interactive showcases', 'Visual storytelling'],
 
   contact: [
-    { icon:'⌘', label:'GITHUB', value:'Amirhossein41148',
+    { label:'GITHUB', value:'Amirhossein41148',
       href:'https://github.com/Amirhossein41148' },
-    { icon:'✉', label:'EMAIL',  value:'AmirhosseinSafaeiOG@gmail.com',
+    { label:'EMAIL',  value:'AmirhosseinSafaeiOG@gmail.com',
       href:'mailto:AmirhosseinSafaeiOG@gmail.com' }
   ],
 

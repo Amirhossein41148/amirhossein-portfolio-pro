@@ -115,7 +115,7 @@ const FX_LOW = TIER === 'low' || TIER === 'mid';
 
 /* ── Tier table ────────────────────────────────────────────────────────────
    `lights` is the hard cap on real PointLights added to the scene. Card glow
-   and pillar glow fall back to additive meshes, which cost zero uniforms.
+   and column glow fall back to additive meshes, which cost zero uniforms.
    ------------------------------------------------------------------------ */
 const TIERS = {
   low:   { particles: 700,  floaters: 14, towerRings: 1, towerDetail: 'flat',
@@ -408,7 +408,7 @@ const World = {
     this.scene.add(new THREE.HemisphereLight(0x203a6a, 0x0a0a14, IS_MOBILE ? 0.68 : 0.5));
 
     // Corner accents: orb + additive glow always, real light only if budget
-    // remains after the important ones (pillars) have taken theirs.
+    // remains after the important ones (columns) have taken theirs.
     const rim = [
       [-38, 7, -38, CFG.colors.cyan], [38, 7, -38, CFG.colors.pink],
       [-38, 7, 38, CFG.colors.purple], [38, 7, 38, CFG.colors.gold]
@@ -561,7 +561,7 @@ const World = {
         // remembered so the minimap can draw a real city plan
         this.towerFootprints.push({ x, z, w, d, h });
 
-        // Edge outline keeps the wireframe-neon look; skipped on the low tier.
+        // Edge outline keeps the wireframe look; skipped on the low tier.
         if (!flat) {
           const edges = new THREE.LineSegments(
             new THREE.EdgesGeometry(geo),
@@ -712,7 +712,7 @@ const World = {
       const light = this._light(n.colour, 2.4, 28);
       if (light) { light.position.y = 4.6; g.add(light); }
 
-      // always-present additive glow so the pillar reads as lit even when the
+      // always-present additive glow so the column reads as lit even when the
       // light budget is spent (low-end phones)
       const glow = this._glowSprite(n.colour, 6.5, 0.5);
       glow.position.y = 4.6; g.add(glow);
@@ -854,7 +854,7 @@ const World = {
 
         /* v6 gave every card its own PointLight — 10 lights, which is what
            blew the phone's fragment-uniform budget and black-screened the
-           whole scene. Now it's an additive glow sprite: same neon look,
+           whole scene. Now it's an additive glow sprite: same lit look,
            zero shader cost. */
         const pl = this._glowSprite(entry.accent, 6.2, 0.42);
         pl.position.set(x, 3.6, z);

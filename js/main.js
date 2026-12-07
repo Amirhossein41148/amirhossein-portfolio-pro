@@ -52,13 +52,9 @@
   }
 
   const steps = [
-    ['Compiling shaders…', 12],
-    ['Building city grid…', 28],
-    ['Raising towers…', 44],
-    ['Painting cards…', 60],
-    ['Wiring neon…', 76],
-    ['Calibrating controls…', 92],
-    ['Ready.', 100]
+    ['Loading scene', 30],
+    ['Preparing cards', 65],
+    ['Ready', 100]
   ];
 
   let stepI = 0;

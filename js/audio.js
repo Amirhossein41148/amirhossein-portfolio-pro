@@ -34,9 +34,9 @@
      The choice is remembered in localStorage: turn it off once and it stays off.
 
      ░░ MUSICAL SHAPE ░░
-     COLD cyberpunk — no happy chords, no warm pads. The Andalusian cadence
+     COLD and minor-key — no happy chords, no warm pads. The Andalusian cadence
      Am - G - F - E (two bars each, 8 bars total, 92 BPM) is the classic
-     neon-noir progression.
+     minor-key progression.
        bass    saw through a low-pass, pulsing 8ths: root on the beat, a sub
                drop on the offbeat so the groove drives
        arp     square 16ths through a resonant filter that sweeps with the bar
@@ -67,7 +67,7 @@ const Audio2 = {
   _btn: null,
 
   BPM: 92,
-  /* Andalusian cadence — Am  G  F  E — the classic neon-noir progression.
+  /* Andalusian cadence — Am  G  F  E — the classic minor-key progression.
      Semitone offsets from A2 (45). */
   PROG: [
     { root: 45, third: 48, fifth: 52 },   // A  minor
@@ -219,7 +219,7 @@ const Audio2 = {
     comp.connect(this.ctx.destination);
 
     /* A cheap plate-ish reverb: one convolver on a generated noise tail. Gives
-       the pads the wet neon-alley sound without shipping an impulse file. */
+       the pads the wet slapback sound without shipping an impulse file. */
     this.wet = this.ctx.createGain();
     this.wet.gain.value = 0.30;
     try {
@@ -233,7 +233,7 @@ const Audio2 = {
 
     this.noiseBuf = this._noise(1.2);
 
-    /* Slapback echo for the lead — the neon-alley delay tail. Dotted 8th at
+    /* Slapback echo for the lead — the slapback delay tail. Dotted 8th at
        the current tempo so the repeats lock into the groove. */
     this.echo = this.ctx.createDelay(1);
     this.echo.delayTime.value = 60 / this.BPM * 0.75;
@@ -379,12 +379,12 @@ const Audio2 = {
     o.start(t); o.stop(t + dur + 0.02);
   },
 
-  /* Sparse saw lead with a slapback echo — the neon-alley voice. */
+  /* Sparse saw lead with a slapback echo — the lead voice. */
   _lead(t, f, dur) {
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     const lp = this.ctx.createBiquadFilter();
-    o.type = 'square';                   // square = colder, 8-bit cyber lead
+    o.type = 'square';                   // square = colder, 8-bit lead
     o.frequency.value = f;
     lp.type = 'lowpass';
     lp.frequency.value = 3000;

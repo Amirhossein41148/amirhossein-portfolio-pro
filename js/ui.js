@@ -128,16 +128,16 @@ const UI = {
           </div>`).join('')}
       </div>`));
 
-    /* SKILLS — 600x800 professional cards, ringed around the SKILLS pillar */
+    /* SKILLS — 600x800 professional cards, ringed around the SKILLS section */
     html.push(this._panelShell('skills', 'Skills', `
-      <p class="hintline">Skill stands ring the <b>SKILLS</b> pillar in-world. Cards always turn to face you.</p>
+      <p class="hintline">Skill cards stand in a ring around the Skills section. Cards always turn to face you.</p>
       <div class="grid2 card-grid">
         ${D.cards.skills.map(g => `
           <figure class="card art" data-kind="skills" data-key="${g.key}" style="--accent:${g.css}">
             <div class="art-slot ratio-34" data-card="skills" data-key="${g.key}"
                  data-src="${(typeof PHOTOS !== 'undefined' && PHOTOS[g.key]) || g.img || ''}" data-w="${SIZES.card.w}" data-h="${SIZES.card.h}"></div>
             <figcaption>
-              <h4>${g.icon} ${g.title}</h4>
+              <h4>${g.title}</h4>
               <p>${g.note}</p>
             </figcaption>
           </figure>`).join('')}
@@ -151,7 +151,7 @@ const UI = {
           <p class="hintline">${x.meta}</p>
           ${x.points.map(pt => `<p class="bio">▸ ${pt}</p>`).join('')}
         </article>`).join('')}
-      <h4 class="sub">// FOCUS_AREAS</h4>
+      <h4 class="sub">Focus areas</h4>
       <div class="plats">${D.focus.map(f => `<span class="plat">${f}</span>`).join('')}</div>`));
 
     /* PROJECTS */
@@ -163,14 +163,14 @@ const UI = {
           <div class="plats">${p.platforms.map(x => `<span class="plat">${x}</span>`).join('')}</div>
           <a class="btn" href="${p.url}" target="_blank" rel="noopener">Open on GitHub →</a>
         </article>`).join('')}
-      <h4 class="sub">// PROJECT_CARDS</h4>
+      <h4 class="sub">Project cards</h4>
       <div class="grid2 card-grid">
         ${D.cards.projects.map(g => `
           <figure class="card art" data-kind="projects" data-key="${g.key}" style="--accent:${g.css}">
             <div class="art-slot ratio-34" data-card="projects" data-key="${g.key}"
                  data-src="${(typeof PHOTOS !== 'undefined' && PHOTOS[g.key]) || g.img || ''}" data-w="${SIZES.card.w}" data-h="${SIZES.card.h}"></div>
             <figcaption>
-              <h4>${g.icon} ${g.title}</h4>
+              <h4>${g.title}</h4>
               <p>${g.note}</p>
             </figcaption>
           </figure>`).join('')}
@@ -181,10 +181,10 @@ const UI = {
 
     /* CONTACT */
     html.push(this._panelShell('contact', 'Contact', `
+      <p style="margin-bottom:12px"><a class="btn" href="mailto:${D.identity.email}">Email — ${D.identity.email}</a></p>
       <div class="grid2">
         ${D.contact.map(c => `
           <a class="card contact" href="${c.href}" target="_blank" rel="noopener">
-            <span class="gicon">${c.icon}</span>
             <h4>${c.label}</h4>
             <p>${c.value}</p>
           </a>`).join('')}
@@ -528,7 +528,7 @@ const UI = {
       c.fillRect(x - s / 2, y - s / 2, s, s);
     });
 
-    // zone pillars + trigger radius + label
+    // zone columns + trigger radius + label
     DATA.nodes.forEach(n => {
       const hex = '#' + n.colour.toString(16).padStart(6, '0');
       const x = toPx(n.x), y = toPx(n.z);
