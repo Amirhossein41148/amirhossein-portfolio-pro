@@ -71,7 +71,7 @@ const UI = {
       a.className = 'nav-item';
       a.dataset.section = n.id;
       a.textContent = n.label;
-      a.addEventListener('click', () => { World.teleportTo(n.id); this.openPanel(n.id); });
+      a.addEventListener('click', () => { World.flyTo(n.id); });   // the flight opens the panel on approach
       frag.appendChild(a);
     });
     this.el.nav.appendChild(frag);
@@ -349,6 +349,7 @@ const UI = {
     };
 
     joy.addEventListener('touchstart', e => {
+      if (World.flight || World.introFlight) World.cancelFlight('input');
       measure();
       id = e.changedTouches[0].identifier;
       move(e.changedTouches[0]);
@@ -381,6 +382,7 @@ const UI = {
     let tapX = 0, tapY = 0, tapT = 0, moved = 0;
 
     pad.addEventListener('touchstart', e => {
+      if (World.flight || World.introFlight) World.cancelFlight('input');
       const t = e.changedTouches[0];
       lookId = t.identifier; lx = t.clientX; ly = t.clientY;
       tapX = t.clientX; tapY = t.clientY; tapT = Date.now(); moved = 0;

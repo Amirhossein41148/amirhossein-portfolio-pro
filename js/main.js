@@ -111,6 +111,15 @@
       if (!World.locked && canvas.requestPointerLock) canvas.requestPointerLock();
     };
 
+    /* A press or a scroll on the canvas is the mouse saying "I drive now":
+       it cancels any cinematic flight before the click logic runs. */
+    canvas.addEventListener('mousedown', () => {
+      if (World.flight || World.introFlight) World.cancelFlight('input');
+    });
+    canvas.addEventListener('wheel', () => {
+      if (World.flight || World.introFlight) World.cancelFlight('input');
+    }, { passive: true });
+
     canvas.addEventListener('click', (e) => {
       if (Lightbox.isOpen()) return;
       // While the pointer is locked the cursor is centred, so a click cannot be
@@ -154,9 +163,18 @@
 
     World.keys[e.code] = true;
 
+    /* Real movement input cancels a cinematic flight on the spot — the
+       camera stays exactly where it is and the keys take over. Nav keys
+       are not in this set: they retarget instead (handled below). */
+    if ((World.flight || World.introFlight) &&
+        ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+         'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
+      World.cancelFlight('input');
+    }
+
     if (e.code in NAV_KEYS) {
       const node = DATA.nodes[NAV_KEYS[e.code]];
-      if (node) { World.teleportTo(node.id); UI.openPanel(node.id); }
+      if (node) World.flyTo(node.id);   // the flight opens the panel on approach
       e.preventDefault();
     }
 
@@ -165,6 +183,11 @@
        First Esc: release the mouse, keep the panel open so you can read/scroll.
        Second Esc: close the panel. */
     if (e.code === 'Escape') {
+      if (World.flight || World.introFlight) {
+        World.cancelFlight('input');
+        e.preventDefault();
+        return;
+      }
       const help = document.getElementById('help');
       if (help.classList.contains('open')) {
         help.classList.remove('open');
@@ -211,7 +234,11 @@
       firstFrame = false;
       // tells the boot watchdog the scene really drew
       window.__FIRST_FRAME = true;
-      setTimeout(() => { UI.setProgress(100, 'Ready.'); UI.hideLoader(); }, 1200);
+      setTimeout(() => {
+        UI.setProgress(100, 'Ready.');
+        UI.hideLoader();
+        setTimeout(() => { if (World.ready) World.intro(); }, 1200);
+      }, 1200);
     }
   }
   loop();

@@ -71,6 +71,18 @@ button,a{font-family:inherit;color:inherit;cursor:pointer}
   background:radial-gradient(ellipse at 50% 48%,transparent 42%,rgba(0,0,0,.35) 100%);
 }
 
+/* ─────────────────────────────────────────── cinematic flight chrome
+   Letterbox bars + a full-screen fade for the reduced-motion path.
+   Only transform/opacity ever animate here. */
+.cine-bar{position:fixed;left:0;right:0;height:5.5vh;background:#000;z-index:66;pointer-events:none;transform:scaleY(0);transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.cine-top{top:0;transform-origin:top}
+.cine-bot{bottom:0;transform-origin:bottom}
+body.flying .cine-bar{transform:scaleY(1)}
+.cine-fade{position:fixed;inset:0;background:#0a0c10;opacity:0;pointer-events:none;z-index:67;transition:opacity .15s}
+body.flying .radar,body.flying .hint,body.flying .locknote{opacity:0;pointer-events:none}
+body.flying .nav-item:not(.active){opacity:.45}
+@media (max-width:720px){.cine-bar{height:3.5vh}}
+
 /* ─────────────────────────────────────────── loader */
 .loader{
   position:fixed;inset:0;z-index:9000;display:grid;place-items:center;

@@ -163,6 +163,8 @@ const World = {
   keys: Object.create(null),
   joy: { x: 0, y: 0, active: false },     // -1..1 from the on-screen stick
   locked: false, bobT: 0, activeNode: null,
+  flight: null,           // active cinematic flight (flyTo) — see _flightStep
+  introFlight: null,      // the one-off spawn glide (intro)
   navHold: null,          // landing spot of a nav teleport — proximity is hands-off until the player walks away from it
   dismissed: null,        // zone whose panel the visitor closed by hand — proximity must not reopen it while they are still inside
   bloomOn: true, ready: false,
@@ -186,6 +188,8 @@ const World = {
      first and run out of memory on the very device we're trying to rescue. */
   reset() {
     this.ready = false;
+    if (this.flight) { this.flight.resolve({ cancelled: true, reason: 'reset' }); this.flight = null; }
+    this.introFlight = null;
     try {
       if (this.scene) {
         this.scene.traverse(o => {
@@ -901,6 +905,292 @@ const World = {
     this.dismissed = null;
   },
 
+  /* ══════════════════════ CINEMATIC NAVIGATION ══════════════════════
+     flyTo glides the camera along a cubic Bezier to the zone's authored
+     view pose. teleportTo stays as the reduced-motion / fallback path. */
+
+  _easeInOutCubic(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; },
+  _smoother(u) { u = Math.max(0, Math.min(1, u)); return u * u * u * (u * (u * 6 - 15) + 10); },
+  _shortArc(a) { const TAU = Math.PI * 2; return ((a + Math.PI) % TAU + TAU) % TAU - Math.PI; },
+
+  /* Target pose from node.view, with an aspect-aware pull-back for the two
+     gallery wings: if the authored cam is too close to fit the whole card
+     row at this aspect, slide it back along the row-centre axis (max 14,
+     never outside bounds-3) and re-derive yaw/pitch from the result. */
+  _flightTarget(n) {
+    const v = n.view;
+    const dn = DATA.nodes.find(x => x.id === n.id) || {};   // World nodes carry no gallery/row — DATA does
+    const p1 = new THREE.Vector3(v.cam[0], CFG.eyeHeight, v.cam[1]);
+    if (dn.gallery && dn.row) {
+      const list = DATA.cards[dn.gallery];
+      const rowLen = (list.length - 1) * dn.row.gap;
+      const aspect = innerWidth / Math.max(1, innerHeight);
+      const halfH = Math.atan(Math.tan((v.fov * Math.PI / 180) / 2) * aspect);
+      const need = (rowLen / 2 + 2.5) / Math.tan(halfH);
+      const dx = p1.x - dn.row.cx, dz = p1.z - dn.row.cz;
+      const cur = Math.hypot(dx, dz);
+      if (need > cur && cur > 0.001) {
+        const back = Math.min(need - cur, 14);
+        p1.x += (dx / cur) * back;
+        p1.z += (dz / cur) * back;
+        const B = CFG.bounds - 3;
+        p1.x = Math.max(-B, Math.min(B, p1.x));
+        p1.z = Math.max(-B, Math.min(B, p1.z));
+      }
+    }
+    const yaw1 = Math.atan2(p1.x - v.look[0], p1.z - v.look[2]);
+    const flat = Math.hypot(v.look[0] - p1.x, v.look[2] - p1.z);
+    const pitch1 = Math.max(-CFG.pitchLimit,
+      Math.min(CFG.pitchLimit, Math.atan2(v.look[1] - CFG.eyeHeight, flat)));
+    return { p1, yaw1, pitch1 };
+  },
+
+  _bezier(out, p0, c1, c2, p1, u) {
+    const w = 1 - u;
+    const a = w * w * w, b = 3 * w * w * u, c = 3 * w * u * u, d = u * u * u;
+    out.set(
+      a * p0.x + b * c1.x + c * c2.x + d * p1.x,
+      a * p0.y + b * c1.y + c * c2.y + d * p1.y,
+      a * p0.z + b * c1.z + c * c2.z + d * p1.z
+    );
+    return out;
+  },
+
+  _firstOffender(p0, c1, c2, p1) {
+    const v = this._fv || (this._fv = new THREE.Vector3());
+    for (let i = 0; i <= 48; i++) {
+      this._bezier(v, p0, c1, c2, p1, i / 48);
+      if (v.y >= 6.2) continue;
+      for (const cd of this.cards) {
+        const dx = v.x - cd.mesh.position.x, dz = v.z - cd.mesh.position.z;
+        if (dx * dx + dz * dz < 2.4 * 2.4) return cd;
+      }
+    }
+    return null;
+  },
+
+  _pathViolations(p0, c1, c2, p1) {
+    const v = this._fv || (this._fv = new THREE.Vector3());
+    let bad = 0;
+    for (let i = 0; i <= 48; i++) {
+      this._bezier(v, p0, c1, c2, p1, i / 48);
+      if (v.y >= 6.2) continue;
+      for (const cd of this.cards) {
+        const dx = v.x - cd.mesh.position.x, dz = v.z - cd.mesh.position.z;
+        if (dx * dx + dz * dz < 2.4 * 2.4) { bad++; break; }
+      }
+    }
+    return bad;
+  },
+
+  /* Reduced motion: no flight at all — a 150ms fade to black, the teleport
+     pose, the panel, then a 250ms fade back. */
+  _fadeTeleport(id) {
+    const el = document.getElementById('cineFade');
+    const go = () => { this.teleportTo(id); UI.openPanel(id, false); };
+    if (!el) { go(); return Promise.resolve(true); }
+    el.style.transitionDuration = '150ms';
+    el.style.opacity = '1';
+    return new Promise(res => setTimeout(() => {
+      go();
+      el.style.transitionDuration = '250ms';
+      el.style.opacity = '0';
+      setTimeout(() => res(true), 260);
+    }, 160));
+  },
+
+  flyTo(id, opts) {
+    const n = this.nodes.find(x => x.id === id);
+    if (!n || !n.view || !this.ready) return Promise.resolve(false);
+    if (this.inputBlocked) return Promise.resolve(false);      // lightbox open
+    if (this.flight && this.flight.id === id) return this.flight.promise;
+    if (this.introFlight) this.introFlight = null;
+
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return this._fadeTeleport(id);
+    }
+
+    // retarget: the old flight resolves as cancelled; the new one starts
+    // from the CURRENT pose, so there is never a snap
+    if (this.flight) {
+      const f = this.flight;
+      this.flight = null;
+      f.resolve({ cancelled: true, reason: 'retarget' });
+    }
+
+    const { p1, yaw1, pitch1 } = this._flightTarget(n);
+    const p0 = this.camera.position.clone();
+    const dist = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+    const capY = CFG.eyeHeight + 5.5;
+
+    const c1 = new THREE.Vector3(
+      p0.x + (-Math.sin(this.yaw)) * Math.min(10, dist * 0.25),
+      Math.min(p0.y + 1.2 + dist * 0.03, capY),
+      p0.z + (-Math.cos(this.yaw)) * Math.min(10, dist * 0.25)
+    );
+    let lx = p1.x - n.view.look[0], lz = p1.z - n.view.look[2];
+    const ll = Math.hypot(lx, lz) || 1; lx /= ll; lz /= ll;
+    const c2 = new THREE.Vector3(
+      p1.x + lx * Math.min(12, dist * 0.3),
+      Math.min(p1.y + 0.8, capY),
+      p1.z + lz * Math.min(12, dist * 0.3)
+    );
+
+    // obstacle pass: if the sampled path clips a card, bend both control
+    // points sideways (perpendicular to the chord), away from the card
+    let bc1 = c1, bc2 = c2;
+    let bestBad = this._pathViolations(p0, c1, c2, p1);
+    if (bestBad > 0) {
+      bc1 = c1.clone(); bc2 = c2.clone();
+      const chx = p1.x - p0.x, chz = p1.z - p0.z;
+      const cl = Math.hypot(chx, chz) || 1;
+      const px = -chz / cl, pz = chx / cl;
+      const w1 = c1.clone(), w2 = c2.clone();
+      for (let it = 0; it < 4 && bestBad > 0; it++) {
+        const badCard = this._firstOffender(p0, w1, w2, p1);
+        if (!badCard) { bc1.copy(w1); bc2.copy(w2); bestBad = 0; break; }
+        const mx = (p0.x + p1.x) / 2, mz = (p0.z + p1.z) / 2;
+        const s = Math.sign((badCard.mesh.position.x - mx) * px +
+                            (badCard.mesh.position.z - mz) * pz) || 1;
+        w1.x += px * -s * 6; w1.z += pz * -s * 6;
+        w2.x += px * -s * 6; w2.z += pz * -s * 6;
+        const bad = this._pathViolations(p0, w1, w2, p1);
+        if (bad < bestBad) { bestBad = bad; bc1.copy(w1); bc2.copy(w2); }
+      }
+    }
+
+    const dur = dist < 6 ? 1.2 : Math.max(2.2, Math.min(4.4, 2.0 + dist * 0.026));
+    let resolveFn;
+    const promise = new Promise(r => { resolveFn = r; });
+    this.flight = {
+      id, t: 0, dur, p0, p1, c1: bc1, c2: bc2,
+      yaw0: this.yaw, yaw1, yawDelta: this._shortArc(yaw1 - this.yaw),
+      pitch0: this.pitch, pitch1,
+      fov0: this.camera.fov, fov1: n.view.fov,
+      baseFog: this.scene.fog ? this.scene.fog.density : CFG.q.fog,
+      baseBloom: this.bloomPass ? this.bloomPass.strength : 0,
+      opened: false, fk: 0,
+      openAt: innerWidth <= 720 ? 0.85 : 0.72,
+      promise, resolve: resolveFn
+    };
+    if (UI.current && UI.current !== id) UI.closePanel(true);
+    document.body.classList.add('flying');
+    if (window.Audio2 && Audio2.whoosh) Audio2.whoosh(dur);
+    return promise;
+  },
+
+  _flightStep(dt) {
+    const f = this.flight;
+    f.t += dt;
+    const u = Math.min(1, f.t / f.dur);
+    const e = this._easeInOutCubic(u);
+    const pos = this._bezier(this._fPos || (this._fPos = new THREE.Vector3()),
+      f.p0, f.c1, f.c2, f.p1, e);
+    pos.y = Math.min(pos.y, CFG.eyeHeight + 5.5);
+    this.camera.position.copy(pos);
+
+    const s = this._smoother((u - 0.10) / 0.85);
+    this.yaw = f.yaw0 + f.yawDelta * s;
+    this.pitch = f.pitch0 + (f.pitch1 - f.pitch0) * s;
+    const bank = (CFG.tier === 'high' || CFG.tier === 'ultra')
+      ? 0.018 * Math.sin(2 * Math.PI * u) * Math.sign(f.yawDelta) : 0;
+    this.camera.rotation.set(this.pitch, this.yaw, bank);
+
+    const arc = Math.sin(Math.PI * u);
+    this.camera.fov = f.fov0 + (f.fov1 - f.fov0) * u - 6 * arc;
+    this.camera.updateProjectionMatrix();
+    if (this.scene.fog) this.scene.fog.density = f.baseFog * (1 - 0.22 * arc);
+    if (this.bloomPass && (CFG.tier === 'high' || CFG.tier === 'ultra')) {
+      this.bloomPass.strength = f.baseBloom + 0.10 * arc;
+    }
+    f.fk = this._smoother((u - 0.6) / 0.4);
+
+    if (!f.opened && u >= f.openAt) { f.opened = true; UI.openPanel(f.id, false); }
+    if (u >= 1) this._landFlight();
+  },
+
+  _landFlight() {
+    const f = this.flight;
+    this.camera.position.copy(f.p1);
+    this.yaw = f.yaw1;
+    this.pitch = f.pitch1;
+    this.camera.rotation.set(f.pitch1, f.yaw1, 0);
+    this.camera.fov = f.fov1;
+    this.camera.updateProjectionMatrix();
+    if (this.scene.fog) this.scene.fog.density = f.baseFog;
+    if (this.bloomPass) this.bloomPass.strength = f.baseBloom;
+    this.vel.set(0, 0, 0);
+    this.activeNode = f.id;
+    this.openedBy = 'nav';
+    this.navHold = { x: f.p1.x, z: f.p1.z };
+    this.dismissed = null;
+    if (!f.opened) { f.opened = true; UI.openPanel(f.id, false); }
+    document.body.classList.remove('flying');
+    if (window.Audio2 && Audio2.setZone) Audio2.setZone(f.id);
+    this.flight = null;
+    f.resolve(true);
+  },
+
+  /* Input cancel: freeze exactly where the camera is. Fog/bloom return to
+     base; past the halfway point the destination panel still opens, held
+     by navHold like a landing. */
+  cancelFlight(reason) {
+    if (this.introFlight) {
+      this.introFlight = null;
+      this.vel.set(0, 0, 0);
+      return;
+    }
+    const f = this.flight;
+    if (!f) return;
+    this.flight = null;
+    this.vel.set(0, 0, 0);
+    if (this.scene.fog) this.scene.fog.density = f.baseFog;
+    if (this.bloomPass) this.bloomPass.strength = f.baseBloom;
+    document.body.classList.remove('flying');
+    if (Math.min(1, f.t / f.dur) > 0.5) {
+      this.activeNode = f.id;
+      this.openedBy = 'nav';
+      this.navHold = { x: this.camera.position.x, z: this.camera.position.z };
+      UI.openPanel(f.id, false);
+    }
+    f.resolve({ cancelled: true, reason: reason || 'input' });
+  },
+
+  /* The spawn glide: high above the plaza, settling into the spawn pose.
+     Desktop only, full tiers only, and always cancelable. */
+  intro() {
+    if (IS_MOBILE || CFG.tier === 'low' || QS.get('intro') === '0') return false;
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    this.camera.position.set(0, CFG.eyeHeight + 6, 54);
+    this.yaw = 0;
+    this.pitch = -0.12;
+    this.introFlight = {
+      t: 0, dur: 3.2,
+      p0: this.camera.position.clone(),
+      p1: new THREE.Vector3(0, CFG.eyeHeight, 36),
+      pitch0: -0.12, pitch1: -0.02
+    };
+    return true;
+  },
+
+  _introStep(dt) {
+    const f = this.introFlight;
+    f.t += dt;
+    const u = Math.min(1, f.t / f.dur);
+    const w = 1 - u;
+    const e = 1 - w * w * w;   // easeOutCubic
+    this.camera.position.lerpVectors(f.p0, f.p1, e);
+    this.pitch = f.pitch0 + (f.pitch1 - f.pitch0) * e;
+    this.yaw = 0;
+    this.camera.rotation.set(this.pitch, this.yaw, 0);
+    if (u >= 1) {
+      this.camera.position.copy(f.p1);
+      this.pitch = f.pitch1;
+      this.camera.rotation.set(this.pitch, 0, 0);
+      this.introFlight = null;
+    }
+  },
+
   _move(dt) {
     /* A modal (the lightbox) owns the input while it is up: no walking, no
        looking. Without this you could drift away while reading a card and the
@@ -972,6 +1262,7 @@ const World = {
   },
 
   _proximity() {
+    if (this.flight || this.introFlight) return;   // the camera is spoken for
     let best = null, bestD = Infinity;
     const p = this.camera.position;
 
@@ -1047,13 +1338,20 @@ const World = {
       this.particles.position.y = Math.sin(t * 0.05) * 0.25;
     }
 
-    // zone rings + labels ease toward their proximity reveal
+    // zone rings + labels ease toward their proximity reveal; a flight's
+    // destination gets its own flightK reveal on top, and every other
+    // label dims while a flight is under way
     this.nodes.forEach((n, i) => {
       const target = n.nearK || 0;
       n.reveal += (target - n.reveal) * Math.min(1, dt * 5);
-      n.ring.material.opacity = 0.10 + n.reveal * 0.25;
-      n.label.material.opacity = 0.50 + n.reveal * 0.50;
-      n.label.position.y = 3.2 + Math.sin(t * 1.2 + i) * 0.05;
+      const fkT = (this.flight && this.flight.id === n.id) ? (this.flight.fk || 0) : n.reveal;
+      n.flightK = (n.flightK || 0) + (fkT - (n.flightK || 0)) * Math.min(1, dt * 4);
+      const k = Math.max(n.reveal, n.flightK || 0);
+      n.ring.material.opacity = 0.10 + k * 0.35;
+      let lo = 0.50 + k * 0.50;
+      if (this.flight && this.flight.id !== n.id) lo *= 0.6;
+      n.label.material.opacity = lo;
+      n.label.position.y = 3.2 + Math.sin(t * 1.2 + i) * 0.05 + (n.flightK || 0) * 0.3;
     });
 
     // cards: a barely-there float and a very slight frame breathing
@@ -1069,7 +1367,9 @@ const World = {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.elapsedTime;
 
-    this._move(dt);
+    if (this.flight) this._flightStep(dt);
+    else if (this.introFlight) this._introStep(dt);
+    else this._move(dt);
     this._proximity();
     this._billboard();
     this._animate(dt, t);
