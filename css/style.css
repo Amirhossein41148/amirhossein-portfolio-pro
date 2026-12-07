@@ -708,7 +708,7 @@ body.is-mobile.panel-open .look-pad{pointer-events:none}
 }
 
 @media (max-width:430px){
-  :root{--map:118px}
+  :root{--map:120px}
   .idcard{flex-direction:column;align-items:center;text-align:center}
   .statgrid{width:100%}
   .grid2{grid-template-columns:1fr}

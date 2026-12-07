@@ -143,14 +143,15 @@ const DATA = {
   ],
 
   /* Zones you can walk to. x/z are world coords, radius = auto-open distance.
+     view: per-zone camera framing (dist/height/lookY/fov) for cinematic flights.
      gallery: 'skills' | 'projects' | null — which card ring stands here.
      Order in this array = warp keys 1–5 and the top nav order. */
   nodes: [
-    { id:'about',      label:'ABOUT',      x:  0, z:-18, colour:0xc8a96a, radius:5, gallery:null       },
-    { id:'skills',     label:'SKILLS',     x: 24, z: -4, colour:0xc8a96a, radius:6, gallery:'skills'   },
-    { id:'projects',   label:'PROJECTS',   x:-24, z: -4, colour:0xc8a96a, radius:6, gallery:'projects' },
-    { id:'experience', label:'EXPERIENCE', x:-16, z: 20, colour:0xc8a96a, radius:5, gallery:null       },
-    { id:'contact',    label:'CONTACT',    x: 16, z: 20, colour:0xc8a96a, radius:5, gallery:null       }
+    { id:'about',      label:'ABOUT',      x:  0, z:-18, colour:0xc8a96a, radius:5, gallery:null      , view:{ dist:8, height:1.9, lookY:2.4, fov:70 } },
+    { id:'skills',     label:'SKILLS',     x: 24, z: -4, colour:0xc8a96a, radius:6, gallery:'skills'  , view:{ dist:8, height:1.9, lookY:2.4, fov:70 } },
+    { id:'projects',   label:'PROJECTS',   x:-24, z: -4, colour:0xc8a96a, radius:6, gallery:'projects', view:{ dist:8, height:1.9, lookY:2.4, fov:70 } },
+    { id:'experience', label:'EXPERIENCE', x:-16, z: 20, colour:0xc8a96a, radius:5, gallery:null      , view:{ dist:8, height:1.9, lookY:2.4, fov:70 } },
+    { id:'contact',    label:'CONTACT',    x: 16, z: 20, colour:0xc8a96a, radius:5, gallery:null      , view:{ dist:8, height:1.9, lookY:2.4, fov:70 } }
   ]
 };
 

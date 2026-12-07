@@ -438,11 +438,8 @@ const UI = {
     const L = this.mapCss || S;           // logical (CSS) size
     const k = S / 240;                    // detail scale factor
 
-    /* The map has to cover MORE than the walkable area or the city is invisible:
-       you can only walk within ±52, but the tower rings live at radius 68-120.
-       Mapping only the bounds meant every tower footprint fell off-canvas and
-       the map looked empty. E = 80 shows the inner tower ring surrounding the
-       plaza while the walkable area still fills ~65% of the map. */
+    /* The map covers more than the walkable area (±52) so the boundary,
+       zones and gallery rings sit in context. */
     const E = CFG.mapExtent;
     const B = CFG.bounds;
     const toPx = v => ((v + E) / (E * 2)) * S;
@@ -450,60 +447,33 @@ const UI = {
     c.clearRect(0, 0, S, S);
 
     // backdrop with a soft radial falloff
-    c.fillStyle = 'rgba(4,4,12,.82)';
+    c.fillStyle = 'rgba(10,12,16,.85)';
     c.fillRect(0, 0, S, S);
     const rg = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-    rg.addColorStop(0, 'rgba(0,245,255,.07)');
-    rg.addColorStop(1, 'rgba(0,245,255,0)');
+    rg.addColorStop(0, 'rgba(255,255,255,.05)');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = rg;
     c.fillRect(0, 0, S, S);
 
     // grid: minor + major
     const cells = L >= 200 ? 12 : 8;
     c.lineWidth = 1;
-    c.strokeStyle = 'rgba(0,245,255,.08)';
+    c.strokeStyle = 'rgba(255,255,255,.05)';
     for (let i = 1; i < cells; i++) {
       const p = (i / cells) * S;
       c.beginPath(); c.moveTo(p, 0); c.lineTo(p, S); c.stroke();
       c.beginPath(); c.moveTo(0, p); c.lineTo(S, p); c.stroke();
     }
-    c.strokeStyle = 'rgba(0,245,255,.17)';
+    c.strokeStyle = 'rgba(255,255,255,.10)';
     c.beginPath(); c.moveTo(S / 2, 0); c.lineTo(S / 2, S); c.stroke();
     c.beginPath(); c.moveTo(0, S / 2); c.lineTo(S, S / 2); c.stroke();
 
-    /* Concentric guides at the tower-ring radii. These are what make the map
-       read as a city plan rather than a field of scattered blocks. */
-    if (L >= 140) {
-      c.strokeStyle = 'rgba(130,155,215,.26)';
-      [68, 92, 120].forEach(r => {
-        c.beginPath();
-        c.arc(toPx(0), toPx(0), (r / (E * 2)) * S, 0, Math.PI * 2);
-        c.stroke();
-      });
-    }
-
     // the walkable boundary — shows where the invisible wall is
     const b0 = toPx(-B), b1 = toPx(B);
-    c.strokeStyle = 'rgba(0,245,255,.30)';
+    c.strokeStyle = 'rgba(255,255,255,.28)';
     c.setLineDash([4 * k, 4 * k]);
     c.strokeRect(b0, b0, b1 - b0, b1 - b0);
     c.setLineDash([]);
-
-    // tower footprints — gives the map a real city feel
-    if (World.towerFootprints && L >= 118) {
-      World.towerFootprints.forEach(t => {
-        const x = toPx(t.x), y = toPx(t.z);
-        const w = Math.max(2, (t.w / (E * 2)) * S);
-        const d = Math.max(2, (t.d / (E * 2)) * S);
-        // cull on the rect's real extent — culling on the centre alone still
-        // queued rects that fell completely outside the canvas
-        if (x + w / 2 < 0 || x - w / 2 > S || y + d / 2 < 0 || y - d / 2 > S) return;
-        // taller towers read brighter, which gives the plan a sense of skyline
-        const a = 0.22 + Math.min(t.h / 80, 1) * 0.30;
-        c.fillStyle = `rgba(150,170,235,${a.toFixed(3)})`;
-        c.fillRect(x - w / 2, y - d / 2, w, d);
-      });
-    }
 
     // gallery ring guides
     if (L >= 170) {
@@ -550,16 +520,16 @@ const UI = {
       c.restore();
 
       if (L >= 160) {
-        // labels get a dark halo so they stay readable over tower footprints
+        // labels get a dark halo so they stay readable over the backdrop
         const fs = Math.max(7, Math.round(7.5 * k));
         c.font = `700 ${fs}px Manrope, "Segoe UI", system-ui, sans-serif`;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         const ly = y - 10 * k;
         c.lineWidth = Math.max(2, 3 * k);
-        c.strokeStyle = 'rgba(2,2,8,.9)';
+        c.strokeStyle = 'rgba(10,12,16,.9)';
         c.strokeText(n.label, x, ly);
-        c.fillStyle = active ? hex : 'rgba(214,226,255,.78)';
+        c.fillStyle = active ? hex : 'rgba(236,235,230,.8)';
         c.fillText(n.label, x, ly);
         c.lineWidth = 1;
       }
@@ -573,8 +543,8 @@ const UI = {
 
     const coneR = 30 * k;
     const cg = c.createRadialGradient(0, 0, 0, 0, 0, coneR);
-    cg.addColorStop(0, 'rgba(255,190,11,.34)');
-    cg.addColorStop(1, 'rgba(255,190,11,0)');
+    cg.addColorStop(0, 'rgba(200,169,106,.30)');
+    cg.addColorStop(1, 'rgba(200,169,106,0)');
     c.fillStyle = cg;
     c.beginPath();
     c.moveTo(0, 0);
@@ -583,9 +553,9 @@ const UI = {
     c.fill();
 
     c.save();
-    c.shadowColor = '#ffbe0b';
+    c.shadowColor = '#c8a96a';
     c.shadowBlur = 9 * k;
-    c.fillStyle = '#ffbe0b';
+    c.fillStyle = '#c8a96a';
     c.beginPath();
     c.moveTo(0, -6 * k);
     c.lineTo(4.4 * k, 4.4 * k);
@@ -597,7 +567,7 @@ const UI = {
     c.restore();
 
     // frame on top of everything
-    c.strokeStyle = 'rgba(0,245,255,.4)';
+    c.strokeStyle = 'rgba(255,255,255,.14)';
     c.lineWidth = 1;
     c.strokeRect(0.5, 0.5, S - 1, S - 1);
   },
