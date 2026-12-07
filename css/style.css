@@ -169,6 +169,7 @@ body.flying .nav-item:not(.active){opacity:.45}
 .chip.icon.on .slash{display:none}
 .chip.icon.waiting{animation:sndPulse 1.6s ease-in-out infinite}
 @keyframes sndPulse{0%,100%{opacity:1}50%{opacity:.45}}
+.chip.icon[aria-disabled="true"]{opacity:.4;cursor:not-allowed}
 @media (pointer:coarse){.chip.icon{width:40px;height:40px}}
 /* Touch targets: `touch-action:manipulation` removes the 300ms tap delay and
    stops a double-tap being read as zoom. Every tappable control needs it or a

@@ -28,11 +28,12 @@ font requests.
 
 ## Run it
 
-Serve the folder over HTTP (`file://` cannot load the module scripts in some
-browsers, and the 3D engine cannot load `file://` textures):
+Serve the folder over HTTP (the scripts are classic scripts, not modules,
+but HTTP is the supported path — among other things the soundtrack uses
+its Web Audio graph there, while `file://` falls back to direct playback):
 
-    python3 -m http.server 8000
-    # → http://localhost:8000/
+    python -m http.server 8080
+    # → http://localhost:8080/
 
 ## Deploy
 
@@ -46,13 +47,36 @@ reference is `./`-relative and `.nojekyll` is included.
 ## Controls
 
 - **Desktop:** WASD / arrows to move, mouse (click to lock) to look,
-  `1–5` jump to a section, `M` music, `B` reduce effects, `H` help, `Esc` close.
+  `1–5` jump to a section, `M` sound, `B` reduce effects, `H` help, `Esc` close.
 - **Phone:** left joystick to move (RUN = sprint), drag to look,
   double-tap a section column to open/close its panel, tap a card for the
   full-size view.
 - Walk into a section and its panel opens; panels can also be opened from the
   top navigation. Add `?debug=1` to the URL to show the minimap read-out
   (coordinates / fps / quality tier).
+
+## Audio
+
+The background soundtrack is a single real track, `assets/audio/ambient.mp3`
+(MP3, stereo, **≤3.5MB budget**): a quiet, narrow-dynamics ambient piece
+with no beat and no build, produced to about −22 LUFS. It is **off by
+default** and lazy-loaded — nothing is fetched until the visitor turns
+sound on with the speaker button (or `M`); the choice persists in
+localStorage.
+
+Playback loops seamlessly with a **dual-deck equal-power crossfade**: two
+media elements alternate, and the next pass fades in over the last `XF`
+seconds (8s by default; if a replacement track is shorter than `3 × XF`,
+the crossfade clamps automatically to `duration / 4`). Over HTTP(S) the
+decks run through a Web Audio graph (per-deck gains into a master gain);
+on `file://` the player detects the protocol and plays directly with
+stepped volume fades instead.
+
+To replace the track: drop the new file at `assets/audio/ambient.mp3`
+(same budget and loudness character), then bump `TRACK_VERSION` in
+`js/audio.js` so returning visitors fetch the new file instead of a
+cached copy. Working level and crossfade length are the `LEVEL` and `XF`
+constants next to it. Track metadata lives in `assets/audio/README.md`.
 
 ## Photos
 
