@@ -214,8 +214,7 @@
        themselves on screen above the error. Hide them explicitly (inline, since
        the classes that would hide them live in the missing stylesheet) so the
        only thing on screen is the explanation. */
-    var junk = ['loader', 'hud', 'help', 'mobileBar', 'scene', 'cursor',
-                'cursorDot', 'radar'];
+    var junk = ['loader', 'hud', 'help', 'mobileBar', 'scene', 'radar'];
     for (var k = 0; k < junk.length; k++) {
       var el = document.getElementById(junk[k]);
       if (el) el.style.display = 'none';
