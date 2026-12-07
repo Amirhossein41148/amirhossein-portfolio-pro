@@ -137,7 +137,7 @@ const UI = {
         ${D.cards.skills.map(g => `
           <figure class="card art" data-kind="skills" data-key="${g.key}" style="--accent:${g.css}">
             <div class="art-slot ratio-34" data-card="skills" data-key="${g.key}"
-                 data-src="" data-w="${SIZES.card.w}" data-h="${SIZES.card.h}"></div>
+                 data-src="${(typeof PHOTOS !== 'undefined' && PHOTOS[g.key]) || g.img || ''}" data-w="${SIZES.card.w}" data-h="${SIZES.card.h}"></div>
             <figcaption>
               <h4>${g.icon} ${g.title}</h4>
               <p>${g.note}</p>
@@ -170,7 +170,7 @@ const UI = {
         ${D.cards.projects.map(g => `
           <figure class="card art" data-kind="projects" data-key="${g.key}" style="--accent:${g.css}">
             <div class="art-slot ratio-34" data-card="projects" data-key="${g.key}"
-                 data-src="" data-w="${SIZES.card.w}" data-h="${SIZES.card.h}"></div>
+                 data-src="${(typeof PHOTOS !== 'undefined' && PHOTOS[g.key]) || g.img || ''}" data-w="${SIZES.card.w}" data-h="${SIZES.card.h}"></div>
             <figcaption>
               <h4>${g.icon} ${g.title}</h4>
               <p>${g.note}</p>
@@ -229,7 +229,7 @@ const UI = {
       const h = parseInt(slot.dataset.h, 10);
 
       /* forTexture:false — this canvas is only ever DISPLAYED, never uploaded
-         to WebGL, so a file:// photo tainting it is harmless. That is why your
+         to GPU 3D, so a file:// photo tainting it is harmless. That is why your
          photos still appear in the panels even when the page is opened straight
          from the folder with no server. */
       const cv = makeCard(key, src, w, h, (canvas, usedImage) => {
@@ -513,7 +513,7 @@ const UI = {
     if (L >= 170) {
       DATA.nodes.forEach(n => {
         if (!n.gallery) return;
-        const R = DATA.cards[n.gallery].length >= 6 ? 10.5 : 8.6;
+        const R = DATA.cards[n.gallery].length >= 4 ? 9.2 : 7.4;
         c.strokeStyle = '#' + n.colour.toString(16).padStart(6, '0') + '33';
         c.setLineDash([3 * k, 3 * k]);
         c.beginPath();

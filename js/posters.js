@@ -2,7 +2,7 @@
    POSTERS — procedurally drawn neon card art on <canvas>.
    No external images: everything is generated at runtime, so nothing can
    404, hotlink-block, or leak a tracking request. Each function returns a
-   canvas that is used BOTH in the DOM cards and as a three.js texture.
+   canvas that is used BOTH in the DOM cards and as a the 3D engine texture.
 
    TO ADD A NEW POSTER: write drawX(ctx, W, H) and register it in POSTERS.
    ========================================================================= */
@@ -93,13 +93,10 @@ const PRO_CARD_SPECS = {
   premiere:   { mono:'Pr', title:'PREMIERE PRO',    sub:'VIDEO EDITING',        accent:'#9999ff' },
   photoshop:  { mono:'Ps', title:'PHOTOSHOP',       sub:'IMAGE & DESIGN',       accent:'#31a8ff' },
   afterfx:    { mono:'Ae', title:'AFTER EFFECTS',   sub:'MOTION GRAPHICS · VFX', accent:'#d291ff' },
-  javascript: { mono:'JS', title:'JAVASCRIPT',      sub:'VANILLA · ZERO-DEPENDENCY', accent:'#ffbe0b' },
-  threejs:    { mono:'3D', title:'THREE.JS / WEBGL', sub:'REAL-TIME 3D WEB',    accent:'#00f5ff' },
   motion:     { mono:'Mo', title:'MOTION DESIGN',   sub:'ANIMATION & RHYTHM',   accent:'#ff5c8a' },
   // projects
   harmonia:    { mono:'Ha', title:'HARMONIA',       sub:'MUSIC PLAYER · v3.0.0', accent:'#00f5ff' },
-  portfolio3d: { mono:'3D', title:'3D PORTFOLIO',   sub:'THREE.JS · WEBGL',      accent:'#bf00ff' },
-  premedoagent:{ mono:'PA', title:'PREMEDO AGENT', sub:'TELEGRAM ASSISTANT BOT', accent:'#00ff9d' }
+  portfolio3d: { mono:'3D', title:'3D PORTFOLIO',   sub:'INTERACTIVE 3D SHOWCASE', accent:'#bf00ff' }
 };
 
 function drawProCard(spec) {
@@ -231,8 +228,8 @@ function makePoster(key, W = 600, H = 900) {
      onReady(canvas, usedImage)  fires once the decision is made
      opts.decor       { title, sub, accent } — repaints the neon frame and
                       caption on top of your photo so it still reads as a card
-     opts.forTexture  true when the canvas will be uploaded to WebGL. Enables
-                      the taint check below, which is REQUIRED for three.js.
+     opts.forTexture  true when the canvas will be uploaded to GPU 3D. Enables
+                      the taint check below, which is REQUIRED for the 3D engine.
 
    ░░ THREE BUGS LIVED HERE — DO NOT REINTRODUCE THEM ░░
 
@@ -247,7 +244,7 @@ function makePoster(key, W = 600, H = 900) {
       cross-origin URL, so only such a URL gets it now.
 
    2. Drawing a file:// image into a canvas TAINTS that canvas. A tainted canvas
-      cannot be uploaded as a WebGL texture: three.js throws SecurityError on
+      cannot be uploaded as a GPU 3D texture: the 3D engine throws SecurityError on
       every frame, the render loop's fallback path throws too, and the entire
       3D scene goes black — far worse than one missing picture. So a photo bound
       for a texture is trial-drawn into a 1x1 scratch canvas first; if that
@@ -258,7 +255,7 @@ function makePoster(key, W = 600, H = 900) {
 
    3. Ten full-size photos decoding at once is an out-of-memory risk on a phone
       (a full-size photo alone can be ≈ 17 MB decoded). OOM shows up as a lost
-      WebGL context — another black screen. Loads now go through a small queue,
+      GPU 3D context — another black screen. Loads now go through a small queue,
       and each decoded image is released as soon as it has been drawn.
    ===================================================================== */
 function isCrossOrigin(src) {
@@ -276,7 +273,7 @@ function isCrossOrigin(src) {
   }
 }
 
-/* Would drawing this image poison a canvas for WebGL? Test on a throwaway. */
+/* Would drawing this image poison a canvas for GPU 3D? Test on a throwaway. */
 function taintsCanvas(img) {
   try {
     const t = document.createElement('canvas');
@@ -292,7 +289,7 @@ function taintsCanvas(img) {
 
 /* ── decode queue ──────────────────────────────────────────────────────────
    Two at a time on a phone, four on a desktop. Keeps peak memory bounded so a
-   mid-range Android never loses its WebGL context while the gallery loads. */
+   mid-range Android never loses its GPU 3D context while the gallery loads. */
 const _imgQueue = [];
 let _imgActive = 0;
 function _queueLimit() {
@@ -398,4 +395,3 @@ window.makeCard = makeCard;
 window.imgQueueState = imgQueueState;
 window.POSTERS = POSTERS;
 window.P = P;
-

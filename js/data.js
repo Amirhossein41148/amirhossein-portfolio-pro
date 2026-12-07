@@ -5,12 +5,11 @@
    projects, experience / focus areas, and direct contact. No hobby content.
 
    ── PHOTOS ────────────────────────────────────────────────────────────────
-   assets/profile.jpg (500 x 500) is the only photo slot. It is also baked
-   into js/photos.js as a data URI, which is what the 3D card stands use
-   (WebGL refuses file:// textures). If the file is missing, procedurally
-   drawn Canvas2D artwork is used instead — the site never breaks.
-   All gallery cards are procedural Canvas2D artwork (see js/posters.js),
-   so there are no other image files to manage.
+   Photos: assets/profile.jpg (500 x 500) and assets/cards/*.jpg (600 x 800)
+   are baked into js/photos.js as data URIs, which is what the 3D card
+   stands, panels and lightbox use (the 3D engine refuses file:// textures).
+   If a photo is missing, procedurally drawn Canvas2D artwork is used
+   instead — the site never breaks.
    ========================================================================= */
 
 const SIZES = {
@@ -25,19 +24,19 @@ const DATA = {
     suffix: '.dev',
     initials: 'AS',
     img: 'assets/profile.jpg',          // 500 x 500
-    tagline: 'WebGL / Three.js Developer · Motion Designer · Software Builder',
+    tagline: 'Video Editor · Motion Designer · Digital Creator',
     github: 'Amirhossein41148',
     githubUrl: 'https://github.com/Amirhossein41148',
     email: 'AmirhosseinSafaeiOG@gmail.com',
     bio: [
-      'Interactive web developer building real-time 3D experiences with Three.js and WebGL — including this fully walkable cyberpunk portfolio, hand-written in vanilla JavaScript with zero build step.',
-      '4+ years of professional video editing in Adobe Premiere Pro and Photoshop, and 1+ year in After Effects: motion graphics, VFX compositing and complete project delivery for clients.',
-      'Software builder: creator of Harmonia, a cyberpunk-styled music player shipping on Linux, Windows and Android.'
+      'Video editor and motion designer with 4+ years in Adobe Premiere Pro and Photoshop, and 1+ year in After Effects — motion graphics, VFX compositing and complete project delivery for clients.',
+      'Digital creator: builder of Harmonia, a cyberpunk-styled music player shipping on Linux, Windows and Android.',
+      'This portfolio is an interactive 3D showcase of that work — walk the plaza, open a pillar, and browse the cards.'
     ],
     stats: [
       { label: 'EDITING',  value: '4+ YRS' },
       { label: 'AFTER FX', value: '1+ YR' },
-      { label: 'STACK',    value: 'JS · WEBGL' },
+      { label: 'TOOLS',    value: 'PR · AE · PS' },
       { label: 'BASE',     value: 'MASHHAD, IR' }
     ]
   },
@@ -47,44 +46,40 @@ const DATA = {
     { name: 'Premiere Pro',       level: 92 },
     { name: 'Photoshop',          level: 88 },
     { name: 'After Effects',      level: 70 },
-    { name: 'JavaScript',         level: 68 },
-    { name: 'Three.js / WebGL',   level: 62 },
     { name: 'Motion Design',      level: 80 }
   ],
 
-  /* Gallery ring cards. key → procedural art in posters.js (PRO_CARD_SPECS).
-     img is optional: leave it out and the drawn artwork is always used. */
+  /* Gallery ring cards. key → art in posters.js (PRO_CARD_SPECS, used as a
+     fallback) and img → the card photo in assets/cards/, also baked into
+     js/photos.js as a data URI (which is what actually displays everywhere). */
   cards: {
     skills: [
       { key:'premiere',    icon:'✂', title:'PREMIERE PRO',   sub:'Video Editing',
         note:'4+ years — cuts, colour, sound design and full delivery',
+        img:'assets/cards/premiere-pro.jpg',
         accent:0x9999ff, css:'#9999ff' },
       { key:'photoshop',   icon:'▦', title:'PHOTOSHOP',      sub:'Image & Design',
         note:'Compositing, retouching, thumbnails and key art',
+        img:'assets/cards/photoshop.jpg',
         accent:0x31a8ff, css:'#31a8ff' },
       { key:'afterfx',     icon:'▶', title:'AFTER EFFECTS',  sub:'Motion Graphics · VFX',
         note:'1+ year — titles, VFX compositing and animation',
+        img:'assets/cards/after-effects.jpg',
         accent:0xd291ff, css:'#d291ff' },
-      { key:'javascript',  icon:'{}', title:'JAVASCRIPT',     sub:'Vanilla JS · No Framework',
-        note:'Hand-written, zero-dependency front-end engineering',
-        accent:0xffbe0b, css:'#ffbe0b' },
-      { key:'threejs',     icon:'◇', title:'THREE.JS / WEBGL', sub:'Real-time 3D Web',
-        note:'Interactive 3D scenes, shaders and post-processing',
-        accent:0x00f5ff, css:'#00f5ff' },
       { key:'motion',      icon:'✦', title:'MOTION DESIGN',  sub:'Animation & Visual Rhythm',
         note:'Kinetic type, transitions and reactive visuals',
+        img:'assets/cards/motion-design.jpg',
         accent:0xff5c8a, css:'#ff5c8a' }
     ],
     projects: [
       { key:'harmonia',    icon:'♪', title:'HARMONIA',       sub:'Music Player · v3.0.0',
         note:'Cyberpunk-styled music player for Linux, Windows and Android',
+        img:'assets/cards/harmonia.jpg',
         accent:0x00f5ff, css:'#00f5ff' },
-      { key:'portfolio3d', icon:'⬢', title:'3D PORTFOLIO',   sub:'Three.js · WebGL · Vanilla JS',
-        note:'This walkable cyberpunk plaza — zero build, zero dependencies',
-        accent:0xbf00ff, css:'#bf00ff' },
-      { key:'premedoagent', icon:'✈', title:'PREMEDO AGENT', sub:'Telegram Assistant Bot',
-        note:'Personal AI assistant + bot factory built on the Telegram Bot API',
-        accent:0x00ff9d, css:'#00ff9d' }
+      { key:'portfolio3d', icon:'⬢', title:'3D PORTFOLIO',   sub:'Interactive 3D Showcase',
+        note:'This walkable cyberpunk plaza — a real-time 3D portfolio experience',
+        img:'assets/cards/3d-portfolio.jpg',
+        accent:0xbf00ff, css:'#bf00ff' }
     ]
   },
 
@@ -99,20 +94,12 @@ const DATA = {
       accent: '#00f5ff'
     },
     {
-      name: 'CYBERPUNK 3D PORTFOLIO',
-      version: 'PRO EDITION',
-      desc: 'A walkable real-time 3D portfolio plaza built with Three.js and vanilla JavaScript: glowing pillar zones, billboarded gallery rings, procedural Canvas2D artwork, a Web Audio synth and full desktop + mobile controls. Zero build step, zero runtime dependencies.',
-      platforms: ['Web', 'WebGL', 'Three.js'],
+      name: '3D PORTFOLIO',
+      version: 'INTERACTIVE SHOWCASE',
+      desc: 'A walkable real-time 3D portfolio plaza: glowing pillar zones, billboarded gallery rings, Canvas2D artwork, a Web Audio synth and full desktop + mobile controls. An interactive showcase of editing, motion-design and creative-tech work.',
+      platforms: ['Web', 'Interactive 3D'],
       url: 'https://github.com/Amirhossein41148/amirhossein-portfolio-pro',
       accent: '#bf00ff'
-    },
-    {
-      name: 'PREMEDO AGENT',
-      version: 'TELEGRAM BOT',
-      desc: 'A personal Telegram assistant bot with an AI chat core, a child-bot factory and group tooling — built on the official Telegram Bot API with a hardened, rate-limit-aware design.',
-      platforms: ['Python', 'Telegram Bot API'],
-      url: 'https://github.com/Amirhossein41148',
-      accent: '#00ff9d'
     }
   ],
 
@@ -128,12 +115,12 @@ const DATA = {
       ]
     },
     {
-      title: 'INTERACTIVE WEB & 3D DEVELOPMENT',
-      meta: 'JAVASCRIPT · THREE.JS · WEBGL',
+      title: 'CREATIVE TECH PROJECTS',
+      meta: 'HARMONIA · INTERACTIVE 3D PORTFOLIO',
       points: [
-        'Real-time 3D scenes with custom shaders and post-processing (bloom, film, RGB shift).',
-        'Performance engineering for mobile GPUs: quality tiers, uniform budgets, NPOT-safe textures.',
-        'Zero-dependency vanilla JavaScript — no framework, no bundler, no build step.'
+        'Harmonia: a cyberpunk-styled music player shipped for Linux, Windows and Android.',
+        'This portfolio: an interactive 3D showcase presenting editing and motion work in a walkable plaza.',
+        'Ongoing creative-tech experiments published as open source on GitHub.'
       ]
     },
     {
@@ -141,13 +128,12 @@ const DATA = {
       meta: 'GITHUB · CROSS-PLATFORM SHIPPING',
       points: [
         'Harmonia music player shipped for Linux, Windows and Android.',
-        'Telegram assistant tooling (Premedo Agent) on the official Bot API.',
         'All public work is open source on GitHub under Amirhossein41148.'
       ]
     }
   ],
 
-  focus: ['Real-time 3D on the web', 'Motion graphics & VFX', 'Video editing for creators & brands', 'Interactive front-end engineering'],
+  focus: ['Motion graphics & VFX', 'Video editing for creators & brands', 'Creative tech & interactive showcases', 'Visual storytelling'],
 
   contact: [
     { icon:'⌘', label:'GITHUB', value:'Amirhossein41148',

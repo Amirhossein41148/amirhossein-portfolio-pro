@@ -17,7 +17,7 @@
   }
 
   if (typeof THREE === 'undefined') {
-    fail('Three.js failed to load.',
+    fail('The 3D engine failed to load.',
          'Check that the vendor/ folder sits next to index.html and that you are serving over http (not file://).');
     return;
   }

@@ -1,5 +1,5 @@
 /* =========================================================================
-   WORLD — the three.js city.
+   WORLD — the the 3D engine city.
 
    v2 changes:
    • Card galleries (professional cards, 600x800) that BILLBOARD toward the
@@ -25,7 +25,7 @@ const IS_MOBILE = QS.get('mobile') === '1' ? true
      || (window.matchMedia && matchMedia('(pointer: coarse)').matches));
 
 /* ══════════════════ GPU CAPABILITY PROBE ══════════════════════════════════
-   The v6 build died on phones with a BLACK SCREEN. Cause: three.js forward-
+   The v6 build died on phones with a BLACK SCREEN. Cause: the 3D engine forward-
    renders, so every light is compiled as uniforms into every material's
    fragment shader. v6 created 21 PointLights (10 of them one-per-card), which
    needs ~126 uniform vectors before textures/fog/tonemapping are counted.
@@ -41,11 +41,11 @@ function probeGPU() {
   };
 
   /* CRITICAL: probe the REAL canvas we will render into, and keep the context.
-     v7 created a throwaway probe canvas and then let three.js create a second
-     context. Desktop browsers allow ~16 live WebGL contexts, but plenty of
+     v7 created a throwaway probe canvas and then let the 3D engine create a second
+     context. Desktop browsers allow ~16 live GPU 3D contexts, but plenty of
      Android WebViews and older iOS Safari allow very few — sometimes one — so
      the renderer's context creation silently returned null and the scene never
-     drew. One context, created once, handed to three.js. */
+     drew. One context, created once, handed to the 3D engine. */
   let cv = null;
   try {
     cv = document.getElementById('scene');
@@ -72,11 +72,11 @@ function probeGPU() {
     if (!gl) gl = cv.getContext('webgl', attrs);
     if (!gl) gl = cv.getContext('experimental-webgl', attrs);
   } catch (e) {
-    out.reason = 'WebGL threw: ' + e.message;
+    out.reason = 'GPU 3D threw: ' + e.message;
     return out;
   }
   if (!gl) {
-    out.reason = 'This browser or device refused to create a WebGL context. ' +
+    out.reason = 'This browser or device refused to create a GPU 3D context. ' +
       'Hardware acceleration may be disabled.';
     return out;
   }
@@ -264,7 +264,7 @@ const World = {
 
   /* ---------------------------------------------------------------- init */
   init(canvas) {
-    if (!GPU.ok) throw new Error(GPU.reason || 'WebGL unavailable');
+    if (!GPU.ok) throw new Error(GPU.reason || 'GPU 3D unavailable');
     if (window.__bootlog) __bootlog('Starting renderer…');
 
     this.lightBudget = CFG.q.lights;
@@ -284,7 +284,7 @@ const World = {
     this.camera.rotation.order = 'YXZ';
     this.camera.position.set(0, CFG.eyeHeight, 10);
 
-    /* Reuse the renderer across a retry. Building a second WebGLRenderer means
+    /* Reuse the renderer across a retry. Building a second renderer means
        a second context, which is exactly what mobile refuses. */
     if (!this.renderer) {
       const opts = {
@@ -298,7 +298,7 @@ const World = {
       try {
         this.renderer = new THREE.WebGLRenderer(opts);
       } catch (e) {
-        // last resort: let three.js make its own context with plain defaults
+        // last resort: let the 3D engine make its own context with plain defaults
         if (window.__bootlog) __bootlog('Retrying renderer without shared context…');
         this.renderer = new THREE.WebGLRenderer({
           canvas, antialias: false, failIfMajorPerformanceCaveat: false
@@ -608,7 +608,7 @@ const World = {
 
     const tex = new THREE.CanvasTexture(cv);
     tex.encoding = THREE.sRGBEncoding;
-    /* 640x160 is not power-of-two. WebGL1 — i.e. most Android browsers — cannot
+    /* 640x160 is not power-of-two. Older mobile GPU 3D — i.e. most Android browsers — cannot
        build mipmaps for a NPOT texture and renders it BLACK if you ask it to.
        Clamp and use non-mip filtering so the zone labels are visible on a phone. */
     tex.generateMipmaps = false;
@@ -697,7 +697,7 @@ const World = {
     const worldW = worldH * (target.w / target.h);
 
     /* forTexture:true — a canvas that has been tainted by a file:// photo
-       cannot be uploaded to WebGL: three.js throws SecurityError on EVERY
+       cannot be uploaded to GPU 3D: the 3D engine throws SecurityError on EVERY
        frame and the whole scene goes black. makeCard checks for that and
        keeps the drawn art instead, which is always safe. The photo still
        shows on the DOM card in the panel, where readback is never needed.
@@ -710,7 +710,7 @@ const World = {
 
     /* ░░ WHY THIS USES PHOTOS[] AND NOT entry.img ░░
        A photo loaded from a file:// URL taints any canvas it is drawn into, and
-       WebGL rejects a tainted canvas: texImage2D throws SecurityError. Verified
+       GPU 3D rejects a tainted canvas: texImage2D throws SecurityError. Verified
        in Chrome — both the raw <img> and the canvas route fail:
          raw Image  -> "The image element contains cross-origin data"
          via canvas -> "Tainted canvases may not be loaded"
@@ -737,9 +737,9 @@ const World = {
     const tex = new THREE.CanvasTexture(cv);
     tex.encoding = THREE.sRGBEncoding;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-    /* A 600x900 canvas is not power-of-two. WebGL1 (every older Android
+    /* A 600x900 canvas is not power-of-two. Older mobile GPU 3D (every older Android
        browser) cannot mip a NPOT texture: it silently renders BLACK unless
-       both filters are non-mip and wrapping is clamped. Desktop WebGL2 hid
+       both filters are non-mip and wrapping is clamped. Desktop hid
        this, phones did not. */
     tex.generateMipmaps = false;
     tex.minFilter = THREE.LinearFilter;
@@ -766,7 +766,7 @@ const World = {
       if (!node.gallery) return;
       const list = DATA.cards[node.gallery];
       const size = SIZES.card;
-      const R = list.length >= 6 ? 10.5 : 8.6;
+      const R = list.length >= 4 ? 9.2 : 7.4;
 
       list.forEach((entry, i) => {
         const t = (i / list.length) * Math.PI * 2 - Math.PI / 2;

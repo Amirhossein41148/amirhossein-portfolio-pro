@@ -1,13 +1,13 @@
 # amirhossein-portfolio-pro
 
-**Professional Edition — Interactive 3D Cyberpunk Engineering Portfolio (WebGL / Three.js)**
+**Professional Edition — Interactive 3D Cyberpunk Portfolio**
 
-A walkable, real-time 3D portfolio plaza for **Amirhossein Safaei** — WebGL / Three.js
-developer, motion designer and software builder. Hand-written vanilla JavaScript and
-WebGL, with a **zero-build, zero-dependency** architecture: no framework, no bundler,
-no CDN runtime dependencies. Open `index.html` and it runs.
+A walkable, real-time 3D portfolio plaza for **Amirhossein Safaei** — video editor,
+motion designer and digital creator. Hand-written vanilla JavaScript with a
+**zero-build, zero-dependency** architecture: no framework, no bundler, no CDN
+runtime dependencies. Open `index.html` and it runs.
 
-> This is the strictly professional edition of the portfolio: profile, technical
+> This is the strictly professional edition of the portfolio: profile, core
 > skills, featured projects, experience and direct contact only.
 
 ## The plaza
@@ -17,14 +17,15 @@ Five glowing pillar zones, warp keys **1–5** and a matching top nav:
 | Key | Zone | Contents |
 |-----|------|----------|
 | 1 | **ABOUT** | Professional profile, bio and skill matrix |
-| 2 | **SKILLS** | Gallery ring of 6 skill cards (Premiere Pro, Photoshop, After Effects, JavaScript, Three.js / WebGL, Motion Design) |
-| 3 | **PROJECTS** | Gallery ring of 3 featured project cards + full project list (Harmonia, Cyberpunk 3D Portfolio, Premedo Agent) |
+| 2 | **SKILLS** | Gallery ring of 4 skill cards — Premiere Pro, Photoshop, After Effects, Motion Design (2×2 in the panel) |
+| 3 | **PROJECTS** | Gallery ring of 2 featured project cards — Harmonia and the 3D Portfolio — plus the full project list |
 | 4 | **EXPERIENCE** | Track record, credentials and focus areas |
 | 5 | **CONTACT** | GitHub and email — **AmirhosseinSafaeiOG@gmail.com** |
 
-Every gallery card is procedural Canvas2D artwork generated at runtime
-(`js/posters.js`), billboarded in 3D, and zoomable in a lightbox — in the panel
-or directly from its stand in the plaza.
+Every gallery card carries a real photograph (`assets/cards/`), baked into
+`js/photos.js` as a data URI so it displays identically in the 2D panels, on
+the 3D stands and in the full-screen lightbox — with procedurally drawn
+Canvas2D artwork (`js/posters.js`) as a graceful fallback.
 
 ## Controls
 
@@ -34,11 +35,10 @@ or directly from its stand in the plaza.
 
 ## Tech
 
-- Three.js **r128**, vendored in `vendor/` (no CDN) with EffectComposer bloom / film / RGB-shift passes
+- A vendored 3D engine (r128) in `vendor/` — no CDN — with post-processing passes (bloom / film / RGB shift)
 - Web Audio API synth soundtrack and UI blips (`js/audio.js`) — no audio files
 - Boot guard with a readable error card instead of a silent black screen
-- The only photo, `assets/profile.jpg`, is also baked into `js/photos.js` as a data
-  URI, because WebGL refuses textures loaded from `file://` images
+- All photos baked into `js/photos.js` as data URIs, because the 3D engine refuses textures loaded from `file://` images
 
 ## Deployment — root domain or any subpath
 
@@ -77,15 +77,15 @@ python -m http.server 8080
 index.html        page shell, boot guard, HUD, help overlay, lightbox
 css/style.css     all styling (hand-written, neon cyberpunk theme)
 js/data.js        ALL content: profile, skills, cards, projects, experience, zones
-js/posters.js     procedural Canvas2D card art + photo loader with fallback
-js/photos.js      profile photo baked as a data URI (for WebGL textures)
-js/world.js       Three.js scene: plaza, pillars, gallery rings, movement
+js/posters.js     procedural Canvas2D fallback card art + photo loader
+js/photos.js      all photos baked as data URIs (what panels/stands/lightbox display)
+js/world.js       the 3D scene: plaza, pillars, gallery rings, movement
 js/ui.js          HUD, panels, minimap, mobile controls
 js/lightbox.js    card zoom (FLIP-animated)
 js/audio.js       Web Audio synth
 js/main.js        boot, input, warp keys
-vendor/           Three.js r128 + post-processing passes (vendored, no CDN)
-assets/           profile.jpg only — every other visual is generated at runtime
+vendor/           the 3D engine (r128) + post-processing passes, vendored, no CDN
+assets/           profile.jpg + cards/*.jpg — the source photo files
 ```
 
 ## Contact
@@ -95,5 +95,5 @@ assets/           profile.jpg only — every other visual is generated at runtim
 
 ## License
 
-MIT for the code. The profile photograph in `assets/` is personal and is not
+MIT for the code. The photographs in `assets/` are personal and are not
 covered by the code license.

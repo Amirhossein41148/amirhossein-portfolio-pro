@@ -1,16 +1,21 @@
 # assets/
 
-Only one photo is used by this site:
+Photos used by this site:
 
 | File | Size | Used for |
 |---|---|---|
 | `profile.jpg` | 500 x 500 | Profile / avatar in the ABOUT zone |
+| `cards/premiere-pro.jpg` | 600 x 800 | PREMIERE PRO skill card |
+| `cards/photoshop.jpg` | 600 x 800 | PHOTOSHOP skill card |
+| `cards/after-effects.jpg` | 600 x 800 | AFTER EFFECTS skill card |
+| `cards/motion-design.jpg` | 600 x 800 | MOTION DESIGN skill card |
+| `cards/harmonia.jpg` | 600 x 800 | HARMONIA project card |
+| `cards/3d-portfolio.jpg` | 600 x 800 | 3D PORTFOLIO project card |
 
-The same photo is baked into `js/photos.js` as a data URI — that baked copy is
-what the WebGL card stands and textures use, because WebGL refuses textures
-loaded from `file://` image files. If `profile.jpg` is missing, the site
-falls back to procedurally drawn Canvas2D artwork and keeps working.
-
-All gallery cards (skills and projects) are procedural Canvas2D artwork
-generated at runtime in `js/posters.js` — there are no other image assets,
-so nothing else can 404 at a domain root or a subpath.
+Every photo is also baked into `js/photos.js` as a data URI — the baked copy
+is what the 3D card stands, the panels and the lightbox actually display,
+because the 3D engine refuses textures loaded from `file://` image files.
+That makes the site immune to image 404s at a domain root, at any subpath,
+and straight from a folder. If a photo file is missing entirely, the site
+falls back to procedurally drawn Canvas2D artwork (`js/posters.js`) and
+keeps working.

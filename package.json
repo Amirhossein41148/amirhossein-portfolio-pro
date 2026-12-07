@@ -1,7 +1,7 @@
 {
   "name": "amirhossein-portfolio-pro",
   "version": "2.0.0",
-  "description": "Professional Edition — interactive 3D cyberpunk engineering portfolio (WebGL / Three.js, zero build)",
+  "description": "Professional Edition — interactive 3D cyberpunk portfolio of a video editor & motion designer (zero build)",
   "private": true,
   "scripts": {
     "start": "python -m http.server 8080"
