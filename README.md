@@ -1,120 +1,68 @@
-# amirhossein-portfolio-pro
+# Amirhossein Safaei — Portfolio (Formal Edition)
 
-**Professional Edition — Interactive 3D Cyberpunk Portfolio**
+The professional portfolio of **Amirhossein Safaei** — Video Editor · Motion
+Designer · Digital Creator — presented as a walkable, real-time 3D scene.
 
-A walkable, real-time 3D portfolio plaza for **Amirhossein Safaei** — video editor,
-motion designer and digital creator. Hand-written vanilla JavaScript with a
-**zero-build, zero-dependency** architecture: no framework, no bundler, no CDN
-runtime dependencies. Open `index.html` and it runs.
+Five sections: **About · Skills · Projects · Experience · Contact**.
+Featured work: **Harmonia** (music player for Linux, Windows and Android) and
+this **3D Portfolio** itself.
 
-> This is the strictly professional edition of the portfolio: profile, core
-> skills, featured projects, experience and direct contact only.
+Zero build step. Plain vanilla JavaScript + WebGL (Three.js r128, vendored in
+`vendor/`). No bundler, no framework, no CDN runtime dependencies, no external
+font requests.
 
-## The plaza
+## Design system
 
-Five glowing pillar zones, warp keys **1–5** and a matching top nav:
+- **Palette** — near-black surfaces (`#0a0c10` / `#10131a`), hairline borders
+  (`rgba(255,255,255,.10)`), one restrained accent (`#c8a96a`). Per-card brand
+  colours appear only as a 1px frame with a capped glow.
+- **Type** — self-hosted, `font-display: swap`:
+  - *Manrope* 600/700 — headings
+  - *Inter* 400/500 — body
+  - *JetBrains Mono* 400 — metadata (visible with `?debug=1`)
+  - Files: `assets/fonts/{manrope-600,manrope-700,inter-400,inter-500,jetbrains-mono-400}.woff2`
+    (latin subsets, OFL licensed, via Fontsource). Declared in `css/style.css`.
+- Native cursor, no overlay effects on the UI layer; the lightbox is a smooth
+  FLIP zoom with a `prefers-reduced-motion` path. Post-processing can be
+  reduced from the help overlay ("Reduce effects", shortcut `B`).
 
-| Key | Zone | Contents |
-|-----|------|----------|
-| 1 | **ABOUT** | Professional profile, bio and skill matrix |
-| 2 | **SKILLS** | Gallery ring of 4 skill cards — Premiere Pro, Photoshop, After Effects, Motion Design (2×2 in the panel) |
-| 3 | **PROJECTS** | Gallery ring of 2 featured project cards — Harmonia and the 3D Portfolio — plus the full project list |
-| 4 | **EXPERIENCE** | Track record, credentials and focus areas |
-| 5 | **CONTACT** | GitHub and email — **AmirhosseinSafaeiOG@gmail.com** |
+## Run it
 
-Every gallery card carries a real photograph (`assets/cards/`), baked into
-`js/photos.js` as a data URI so it displays identically in the 2D panels, on
-the 3D stands and in the full-screen lightbox — with procedurally drawn
-Canvas2D artwork (`js/posters.js`) as a graceful fallback.
+Serve the folder over HTTP (`file://` cannot load the module scripts in some
+browsers, and the 3D engine cannot load `file://` textures):
+
+    python3 -m http.server 8000
+    # → http://localhost:8000/
+
+## Deploy
+
+The same build runs at a domain root **and** under any subpath: every local
+reference is `./`-relative and `.nojekyll` is included.
+
+- **User site (root):** push this tree to a repo named `<username>.github.io`
+  and enable Pages (branch `main`, folder `/ (root)`).
+- **Project site (subpath):** enable Pages on any repo — no changes needed.
 
 ## Controls
 
-- **Desktop:** WASD + mouse (pointer lock), Shift to sprint, **1–5** warp, **H** / **?** help, **B** effects, **M** music, Esc release
-- **Mobile:** virtual joystick + drag-to-look, RUN toggle, tap cards to zoom
-- **Quality tiers:** automatic GPU probing, override with `?fx=low` · `?fx=mid` · `?fx=high` · `?fx=ultra`
+- **Desktop:** WASD / arrows to move, mouse (click to lock) to look,
+  `1–5` jump to a section, `M` music, `B` reduce effects, `H` help, `Esc` close.
+- **Phone:** left joystick to move (RUN = sprint), drag to look,
+  double-tap a section column to open/close its panel, tap a card for the
+  full-size view.
+- Walk into a section and its panel opens; panels can also be opened from the
+  top navigation. Add `?debug=1` to the URL to show the minimap read-out
+  (coordinates / fps / quality tier).
 
-## Tech
+## Photos
 
-- A vendored 3D engine (r128) in `vendor/` — no CDN — with post-processing passes (bloom / film / RGB shift)
-- Web Audio API synth soundtrack and UI blips (`js/audio.js`) — no audio files
-- Boot guard with a readable error card instead of a silent black screen
-- All photos baked into `js/photos.js` as data URIs, because the 3D engine refuses textures loaded from `file://` images
-
-## Deployment — root domain or any subpath
-
-Every local reference in this project is a **relative path** (`./css/…`, `./js/…`,
-`./vendor/…`, `assets/…`). There are no root-relative (`/…`) references and no
-hardcoded subpath anywhere, so the *identical* tree works:
-
-- at a domain root — e.g. a GitHub Pages **user site** repo named exactly
-  `<username>.github.io`, served at `https://<username>.github.io/`
-- at any project subpath — e.g. `https://<username>.github.io/amirhossein-portfolio-pro/`
-- from a plain static folder or `file://`
-
-### GitHub Pages (root domain)
-
-1. Create a repository named exactly `premedo.github.io` **under the `Premedo`
-   account** (a user site only serves from the account that owns it, and the
-   repo name must match the username, lower-case).
-2. Push this tree to its `main` branch.
-3. In the repo: **Settings → Pages → Build and deployment → Deploy from a branch →
-   `main` / `/ (root)`**.
-4. Wait for the Pages build, then hard-refresh `https://premedo.github.io/`.
-
-A `.nojekyll` file is included so Pages serves the tree exactly as committed
-(no Jekyll processing of `vendor/` or asset folders).
-
-### Local run
-
-```bash
-python -m http.server 8080
-# → http://localhost:8080/
-```
-
-## Card photos — how `js/photos.js` is generated
-
-`js/photos.js` is a **generated file** (`window.PHOTOS`): every card photo as a
-base64 data URI, so the 3D stands can use the pictures as textures both from
-`file://` and from a server (a texture loaded from a `file://` image file is
-refused by the 3D engine; a data URI is accepted in both worlds). There is no
-npm script for it — the bake is a short Python/Pillow procedure:
-
-1. Sources: the originals in `assets/cards/` (`premiere-pro.jpg`,
-   `photoshop.jpg`, `after-effects.jpg`, `motion-design.jpg`, `harmonia.jpg`,
-   `3d-portfolio.jpg`) and `assets/profile.jpg`.
-2. Each card image is centre-cropped/resized to **600×800** (3:4) and encoded
-   as JPEG, quality 82, `optimize=True`; the profile picture is baked at
-   500×500.
-3. The data URIs are written into `js/photos.js` keyed by card key
-   (`premiere`, `photoshop`, `afterfx`, `motion`, `harmonia`, `portfolio3d`,
-   `profile`).
-
-To rebake after replacing a photo, rerun that procedure and commit the
-regenerated `js/photos.js` together with the new file in `assets/cards/`.
-
-## Structure
-
-```
-index.html        page shell, boot guard, HUD, help overlay, lightbox
-css/style.css     all styling (hand-written, neon cyberpunk theme)
-js/data.js        ALL content: profile, skills, cards, projects, experience, zones
-js/posters.js     procedural Canvas2D fallback card art + photo loader
-js/photos.js      all photos baked as data URIs (what panels/stands/lightbox display)
-js/world.js       the 3D scene: plaza, pillars, gallery rings, movement
-js/ui.js          HUD, panels, minimap, mobile controls
-js/lightbox.js    card zoom (FLIP-animated)
-js/audio.js       Web Audio synth
-js/main.js        boot, input, warp keys
-vendor/           the 3D engine (r128) + post-processing passes, vendored, no CDN
-assets/           profile.jpg + cards/*.jpg — the source photo files
-```
+Card and profile photos live in `assets/` and are also baked into
+`js/photos.js` as data URIs (what the 3D stands, panels and lightbox actually
+display, since the engine refuses `file://` textures). To change a photo:
+replace the file in `assets/`, re-bake it at the documented size (profile
+500×500, cards 600×800) and update its entry in `js/photos.js`.
 
 ## Contact
 
-- GitHub: [Amirhossein41148](https://github.com/Amirhossein41148)
-- Email: **AmirhosseinSafaeiOG@gmail.com**
-
-## License
-
-MIT for the code. The photographs in `assets/` are personal and are not
-covered by the code license.
+**AmirhosseinSafaeiOG@gmail.com** · GitHub:
+[Amirhossein41148](https://github.com/Amirhossein41148)
