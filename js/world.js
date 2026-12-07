@@ -158,8 +158,8 @@ const CFG = {
   q: TIERS[TIER] || TIERS.low,
 
   colors: {
-    cyan: 0x00f5ff, pink: 0xff006e, purple: 0xbf00ff,
-    gold: 0xffbe0b, mint: 0x00ff9d, bg: 0x04040a
+    cyan: 0xc8a96a, pink: 0xc8a96a, purple: 0xc8a96a,
+    gold: 0xc8a96a, mint: 0xc8a96a, bg: 0x0a0c10
   }
 };
 
@@ -627,7 +627,7 @@ const World = {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.shadowColor = colourHex; c.shadowBlur = 28;
     c.fillStyle = colourHex;
-    c.font = '700 76px Orbitron, system-ui, sans-serif';
+    c.font = '700 76px Manrope, "Segoe UI", system-ui, sans-serif';
     c.fillText(text, 320, 84);
     c.shadowBlur = 0; c.globalAlpha = 0.35; c.fillStyle = '#ffffff';
     c.fillText(text, 320, 84);
@@ -659,7 +659,7 @@ const World = {
   },
 
   /* Re-render every zone label in the real font. Labels are canvas textures
-     drawn during init; if Orbitron had not arrived by then they were baked
+     drawn during init; if Manrope had not arrived by then they were baked
      in the fallback font for the life of the page. main.js calls this on
      document.fonts.ready. */
   refreshLabels() {

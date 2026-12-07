@@ -146,11 +146,11 @@ const DATA = {
      gallery: 'skills' | 'projects' | null — which card ring stands here.
      Order in this array = warp keys 1–5 and the top nav order. */
   nodes: [
-    { id:'about',      label:'ABOUT',      x:  0, z:-18, colour:0x00f5ff, radius:5, gallery:null       },
-    { id:'skills',     label:'SKILLS',     x: 24, z: -4, colour:0xff006e, radius:6, gallery:'skills'   },
-    { id:'projects',   label:'PROJECTS',   x:-24, z: -4, colour:0xffbe0b, radius:6, gallery:'projects' },
-    { id:'experience', label:'EXPERIENCE', x:-16, z: 20, colour:0xbf00ff, radius:5, gallery:null       },
-    { id:'contact',    label:'CONTACT',    x: 16, z: 20, colour:0x00ff9d, radius:5, gallery:null       }
+    { id:'about',      label:'ABOUT',      x:  0, z:-18, colour:0xc8a96a, radius:5, gallery:null       },
+    { id:'skills',     label:'SKILLS',     x: 24, z: -4, colour:0xc8a96a, radius:6, gallery:'skills'   },
+    { id:'projects',   label:'PROJECTS',   x:-24, z: -4, colour:0xc8a96a, radius:6, gallery:'projects' },
+    { id:'experience', label:'EXPERIENCE', x:-16, z: 20, colour:0xc8a96a, radius:5, gallery:null       },
+    { id:'contact',    label:'CONTACT',    x: 16, z: 20, colour:0xc8a96a, radius:5, gallery:null       }
   ]
 };
 

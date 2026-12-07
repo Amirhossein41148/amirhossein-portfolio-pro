@@ -563,7 +563,7 @@ const UI = {
       if (L >= 160) {
         // labels get a dark halo so they stay readable over tower footprints
         const fs = Math.max(7, Math.round(7.5 * k));
-        c.font = `700 ${fs}px Orbitron, system-ui, sans-serif`;
+        c.font = `700 ${fs}px Manrope, "Segoe UI", system-ui, sans-serif`;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         const ly = y - 10 * k;

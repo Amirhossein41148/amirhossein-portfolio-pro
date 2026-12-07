@@ -23,7 +23,7 @@
   }
 
   /* Zone labels (world.js) and card art (posters.js) are painted to canvas
-     with Orbitron/Rajdhani. Painted before the webfont arrives, that text is
+     with Manrope/Inter. Painted before the webfont arrives, that text is
      baked in the fallback font for the life of the page — so give the fonts
      a bounded chance to land BEFORE anything is drawn. Never longer than
      2.5s, and a font failure must never block boot. Labels additionally
@@ -31,8 +31,8 @@
   try {
     await Promise.race([
       Promise.all([
-        document.fonts.load('700 76px Orbitron'),
-        document.fonts.load('500 20px Rajdhani')
+        document.fonts.load('700 76px Manrope'),
+        document.fonts.load('500 20px Inter')
       ]),
       new Promise(r => setTimeout(r, 2500))
     ]);

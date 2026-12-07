@@ -74,11 +74,11 @@ const P = {
     ctx.textAlign = 'center';
     P.glow(ctx, colour, 18, () => {
       ctx.fillStyle = colour;
-      ctx.font = `700 ${Math.round(W * 0.082)}px Orbitron, system-ui, sans-serif`;
+      ctx.font = `700 ${Math.round(W * 0.082)}px Manrope, "Segoe UI", system-ui, sans-serif`;
       ctx.fillText(title, W / 2, H * 0.875);
     });
     ctx.fillStyle = 'rgba(226,232,255,.72)';
-    ctx.font = `500 ${Math.round(W * 0.045)}px Rajdhani, system-ui, sans-serif`;
+    ctx.font = `500 ${Math.round(W * 0.045)}px Inter, system-ui, sans-serif`;
     ctx.fillText(sub, W / 2, H * 0.945);
   }
 };
@@ -124,7 +124,7 @@ function drawProCard(spec) {
     ctx.textAlign = 'center';
     P.glow(ctx, spec.accent, 26, () => {
       ctx.fillStyle = '#f2f4ff';
-      ctx.font = `900 ${Math.round(W * 0.30)}px Orbitron, system-ui, sans-serif`;
+      ctx.font = `900 ${Math.round(W * 0.30)}px Manrope, "Segoe UI", system-ui, sans-serif`;
       ctx.fillText(spec.mono, cx, cy + W * 0.105);
     });
     // equalizer ticks under the ring (a nod to timeline / waveform work)
@@ -186,7 +186,7 @@ function drawProfile(ctx, W, H) {
   ctx.textAlign = 'center';
   P.glow(ctx, '#00f5ff', 16, () => {
     ctx.fillStyle = '#e9ecff';
-    ctx.font = `700 ${Math.round(W * 0.072)}px Orbitron, system-ui, sans-serif`;
+    ctx.font = `700 ${Math.round(W * 0.072)}px Manrope, "Segoe UI", system-ui, sans-serif`;
     ctx.fillText('AS', cx, H * 0.93);
   });
 }

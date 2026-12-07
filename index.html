@@ -15,18 +15,16 @@
      keep in sync. -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2304040a'/%3E%3Ctext x='16' y='22' font-family='Verdana,sans-serif' font-size='16' font-weight='bold' text-anchor='middle' fill='%2300f5ff'%3EA%3C/text%3E%3C/svg%3E">
 
-<!-- ░░ FONTS LOAD ASYNCHRONOUSLY — DO NOT MAKE THIS BLOCKING ░░
-     A plain <link rel="stylesheet"> to fonts.googleapis.com is RENDER
-     BLOCKING. When the phone is on a LAN with no internet route (the usual
-     case when it talks to a PC running a local server), that request does not
-     fail fast — it hangs until the OS times out, which can be 30+ seconds of
-     completely blank page. The site must never wait on a font.
-     media="print" makes the browser fetch it without blocking; onload flips it
-     to "all" if and when it actually arrives. -->
-<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" media="print" onload="this.media='all'"
-      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap">
+<!-- ░░ FONTS ARE SELF-HOSTED ░░
+     Manrope / Inter / JetBrains Mono live in assets/fonts/ as woff2 and are
+     declared with @font-face in css/style.css. No third-party font requests:
+     nothing external can hang the first paint. The two faces used above the
+     fold are preloaded; the rest stream in with font-display:swap. -->
+<link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/fonts/manrope-700.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/fonts/manrope-600.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/fonts/inter-400.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/fonts/inter-500.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/fonts/jetbrains-mono-400.woff2">
 <link rel="stylesheet" href="./css/style.css">
 
 <!-- ░░ BOOT GUARD — must be the FIRST script on the page ░░
