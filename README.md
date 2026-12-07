@@ -71,6 +71,27 @@ python -m http.server 8080
 # → http://localhost:8080/
 ```
 
+## Card photos — how `js/photos.js` is generated
+
+`js/photos.js` is a **generated file** (`window.PHOTOS`): every card photo as a
+base64 data URI, so the 3D stands can use the pictures as textures both from
+`file://` and from a server (a texture loaded from a `file://` image file is
+refused by the 3D engine; a data URI is accepted in both worlds). There is no
+npm script for it — the bake is a short Python/Pillow procedure:
+
+1. Sources: the originals in `assets/cards/` (`premiere-pro.jpg`,
+   `photoshop.jpg`, `after-effects.jpg`, `motion-design.jpg`, `harmonia.jpg`,
+   `3d-portfolio.jpg`) and `assets/profile.jpg`.
+2. Each card image is centre-cropped/resized to **600×800** (3:4) and encoded
+   as JPEG, quality 82, `optimize=True`; the profile picture is baked at
+   500×500.
+3. The data URIs are written into `js/photos.js` keyed by card key
+   (`premiere`, `photoshop`, `afterfx`, `motion`, `harmonia`, `portfolio3d`,
+   `profile`).
+
+To rebake after replacing a photo, rerun that procedure and commit the
+regenerated `js/photos.js` together with the new file in `assets/cards/`.
+
 ## Structure
 
 ```
