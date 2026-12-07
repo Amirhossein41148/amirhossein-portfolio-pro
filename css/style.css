@@ -740,7 +740,7 @@ body.is-mobile.panel-open .look-pad{pointer-events:none}
 
 /* ═══════════════════════════ CARD LIGHTBOX ═══════════════════════════
    Tap a card (in a panel) or a stand (in the gallery ring) and it flies to the
-   centre of the screen, full size, with a glitch + neon transition. Closing
+   centre of the screen, full size, with a smooth FLIP transition. Closing
    flies it back to exactly where it came from.
 
    HOW THE FLIGHT WORKS: JS measures the card's real on-screen rectangle, then
@@ -796,8 +796,7 @@ body.lightbox-open .joy-wrap{opacity:.25;pointer-events:none;transition:opacity 
   opacity:0;
   transform-origin:top left;
   /* Slight overshoot on arrival: the card passes its final size by a hair and
-     settles. Ends at ~.36s, which is when the 260ms glitch has finished — the
-     two used to end at different times, which is what read as a stutter. */
+     settles (~.36s). */
   transition:transform .36s cubic-bezier(.22,1.28,.36,1),opacity .18s ease;
   will-change:transform,opacity;
 }
@@ -825,141 +824,9 @@ body.lightbox-open .joy-wrap{opacity:.25;pointer-events:none;transition:opacity 
   max-height:min(62vh,660px);object-fit:contain;
 }
 
-/* neon scanline sheet over the art — always on, part of the look */
-.lb-scan{
-  position:absolute;inset:0;pointer-events:none;
-  background:repeating-linear-gradient(0deg,
-    rgba(0,0,0,0) 0 2px,rgba(0,0,0,.16) 2px 3px);
-  mix-blend-mode:multiply;
-}
-
-/* ── THE GLITCH BURST ──────────────────────────────────────────────────────
-   Rewritten. The first version fought itself: three `steps()` animations ran
-   at once on the card, the art and the overlay, all for 420ms, and the biggest
-   one chopped the picture in half with clip-path. The result read as "the card
-   is broken", not "the card is materialising".
-
-   The rebuild is layered instead of stacked, and much shorter — 260ms, which is
-   about the longest a glitch can run before it stops reading as an artifact and
-   starts reading as a bug:
-
-     .lb-rgb    chromatic ghost. Two neon gradients on mix-blend-mode:screen,
-                offset in opposite directions. Screen blending ADDS light, so it
-                looks like mis-registered colour channels rather than a coloured
-                sheet laid on top (which is what the old `opacity:.9` wash was).
-     .lb-tear   two thin horizontal bands that rip across the art. This replaces
-                the clip-path chop: a band sweeping over the picture reads as a
-                signal tear, while cutting the picture in half just looks broken.
-     card       one very short brightness/hue kick plus a hard white edge flash,
-                so the pop has a "power-on" snap at the front.
-
-   Everything animates only transform / opacity / filter / clip-path, all of
-   which the compositor handles, so this stays cheap on a phone. NOTHING here
-   animates the card's own transform — that belongs to the FLIP transition and
-   two animations on one property would cancel each other out. */
-.lb-rgb{
-  position:absolute;inset:-2px;pointer-events:none;opacity:0;
-  background:
-    linear-gradient(97deg,rgba(200,169,106,.55) 0%,rgba(200,169,106,0) 42%),
-    linear-gradient(263deg,rgba(200,169,106,.55) 0%,rgba(200,169,106,0) 42%),
-    linear-gradient(180deg,rgba(200,169,106,.22),rgba(200,169,106,0) 30%);
-  mix-blend-mode:screen;
-  will-change:transform,opacity;
-}
-/* the tear bands live on pseudo-elements so they cost no extra markup */
-.lb-art::before,
-.lb-art::after{
-  content:'';position:absolute;left:-6%;width:112%;pointer-events:none;
-  opacity:0;z-index:3;
-  background:linear-gradient(90deg,
-    rgba(200,169,106,0),rgba(200,169,106,.5) 18%,
-    rgba(255,255,255,.85) 50%,
-    rgba(200,169,106,.5) 82%,rgba(200,169,106,0));
-  mix-blend-mode:screen;
-  will-change:transform,opacity;
-}
-.lb-art::before{height:9%;top:16%}
-.lb-art::after{height:5%;top:63%}
-
-.lightbox.glitch .lb-rgb    {animation:lbRgb .26s linear 1}
-.lightbox.glitch .lb-art::before{animation:lbTearA .26s ease-out 1}
-.lightbox.glitch .lb-art::after {animation:lbTearB .26s ease-out 1}
-.lightbox.glitch .lb-card   {animation:lbKick .26s ease-out 1}
-.lightbox.glitch .lb-art    {animation:lbShear .26s ease-out 1}
-
-/* Chromatic split: fast, irregular, gone. The uneven timing is deliberate —
-   evenly spaced keyframes read as a pulse, uneven ones read as interference. */
-@keyframes lbRgb{
-  0%  {opacity:.95;transform:translate3d(-9px,-2px,0) scaleX(1.02)}
-  18% {opacity:.55;transform:translate3d(7px,3px,0)   scaleX(.99)}
-  34% {opacity:.8; transform:translate3d(-5px,1px,0)  scaleX(1.01)}
-  52% {opacity:.35;transform:translate3d(4px,-2px,0)  scaleX(1)}
-  70% {opacity:.5; transform:translate3d(-2px,0,0)}
-  100%{opacity:0;  transform:none}
-}
-/* The bands sweep in opposite directions and leave. */
-@keyframes lbTearA{
-  0%  {opacity:0;  transform:translate3d(-14%,0,0) scaleY(2.2)}
-  14% {opacity:.95;transform:translate3d(6%,0,0)   scaleY(1)}
-  30% {opacity:.5; transform:translate3d(-4%,340%,0)}
-  55% {opacity:.75;transform:translate3d(3%,-180%,0) scaleY(1.6)}
-  100%{opacity:0;  transform:translate3d(0,60%,0)}
-}
-@keyframes lbTearB{
-  0%  {opacity:0;  transform:translate3d(12%,0,0)}
-  20% {opacity:.85;transform:translate3d(-5%,0,0) scaleY(1.8)}
-  44% {opacity:.4; transform:translate3d(4%,-260%,0)}
-  68% {opacity:.7; transform:translate3d(-3%,200%,0)}
-  100%{opacity:0;  transform:translate3d(0,-40%,0)}
-}
-/* A shear on the ART only — never on the card, whose transform is the FLIP.
-   Sub-degree skew plus a couple of pixels is enough to sell a tape snap; the
-   old ±9px clip-path chop was an order of magnitude too violent. */
-@keyframes lbShear{
-  0%  {transform:skewX(-1.6deg) translate3d(-4px,0,0);filter:brightness(1.5) saturate(1.4)}
-  22% {transform:skewX(1.1deg)  translate3d(3px,0,0); filter:brightness(.82) saturate(1.7)}
-  46% {transform:skewX(-.5deg)  translate3d(-2px,0,0);filter:brightness(1.18) saturate(1.2)}
-  72% {transform:skewX(.2deg)   translate3d(1px,0,0); filter:none}
-  100%{transform:none;filter:none}
-}
-/* Power-on snap: a white rim that decays into the card's normal neon glow. */
-@keyframes lbKick{
-  0%{
-    box-shadow:0 0 0 2px rgba(255,255,255,.95),
-      0 0 70px color-mix(in srgb,var(--accent,#c8a96a) 95%,transparent),
-      0 24px 70px rgba(0,0,0,.7);
-    filter:brightness(1.22);
-  }
-  30%{
-    box-shadow:0 0 0 1px color-mix(in srgb,var(--accent,#c8a96a) 80%,transparent),
-      0 0 48px color-mix(in srgb,var(--accent,#c8a96a) 70%,transparent),
-      0 24px 70px rgba(0,0,0,.7);
-    filter:brightness(.96);
-  }
-  100%{
-    box-shadow:0 0 0 1px rgba(255,255,255,.05),
-      0 0 34px color-mix(in srgb,var(--accent,#c8a96a) 42%,transparent),
-      0 24px 70px rgba(0,0,0,.7);
-    filter:none;
-  }
-}
-
-/* A single bright line that wipes down the art as the card lands. Runs on the
-   FLIP, not the glitch, so it reads as the picture being drawn in. */
-.lb-wipe{
-  position:absolute;left:0;right:0;top:0;height:34%;pointer-events:none;
-  opacity:0;z-index:4;
-  background:linear-gradient(180deg,
-    rgba(200,169,106,0),rgba(200,169,106,.16) 62%,
-    rgba(255,255,255,.9) 92%,rgba(255,255,255,0));
-  mix-blend-mode:screen;
-}
-.lightbox.flying .lb-wipe{animation:lbWipe .44s cubic-bezier(.3,.7,.3,1) 1}
-@keyframes lbWipe{
-  0%  {opacity:0;  transform:translateY(-120%)}
-  12% {opacity:1}
-  88% {opacity:.7}
-  100%{opacity:0;  transform:translateY(340%)}
+/* Reduced motion: the FLIP flight becomes an instant state change. */
+@media (prefers-reduced-motion:reduce){
+  .lightbox .lb-card{transition:none !important}
 }
 
 /* text block under the art — scrolls if a note is long */
@@ -971,7 +838,6 @@ body.lightbox-open .joy-wrap{opacity:.25;pointer-events:none;transition:opacity 
 .lb-meta h3{
   font-family:var(--f-head);font-size:.92rem;letter-spacing:.08em;
   color:var(--accent,#c8a96a);
-  text-shadow:0 0 18px color-mix(in srgb,var(--accent,#c8a96a) 60%,transparent);
   line-height:1.35;
 }
 .lb-sub{margin-top:5px;font-size:.82rem;color:var(--txt);opacity:.85}
@@ -1065,13 +931,6 @@ body.is-mobile .card.art{cursor:auto}
     border-left:1px solid color-mix(in srgb,var(--accent,#c8a96a) 30%,transparent);
   }
 }
-/* Someone who asked for less motion gets the zoom without the seizure fuel. */
-@media (prefers-reduced-motion:reduce){
-  .lightbox.glitch .lb-rgb,
-  .lightbox.glitch .lb-art,
-  .lightbox.glitch .lb-card{animation:none}
-}
-
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }

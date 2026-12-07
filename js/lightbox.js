@@ -1,6 +1,6 @@
 /* =========================================================================
    LIGHTBOX — tap a card, it flies to the middle of the screen, full size,
-   with a glitch + neon burst. Tap ✕ (or Esc, or the backdrop) and it flies
+   with a smooth FLIP flight. Tap ✕ (or Esc, or the backdrop) and it flies
    back to exactly where it came from.
 
    Works for BOTH entry points:
@@ -32,7 +32,6 @@ const Lightbox = {
   canvas: null,
   _busy: false,
   _lastFocus: null,
-  _glitchT: null,
 
   init() {
     const $ = s => document.querySelector(s);
@@ -108,7 +107,6 @@ const Lightbox = {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         this.el.box.classList.add('flying');
-        this._glitch();
       });
     });
 
@@ -177,18 +175,6 @@ const Lightbox = {
     card.style.setProperty('--fr', tilt);
   },
 
-  /* The glitch burst. 260ms — long enough to register, short enough that it
-     still reads as an artifact rather than a rendering bug. */
-  _glitch() {
-    const box = this.el.box;
-    box.classList.remove('glitch');
-    // force a reflow so the animation restarts even on a rapid re-open
-    void box.offsetWidth;
-    box.classList.add('glitch');
-    clearTimeout(this._glitchT);
-    this._glitchT = setTimeout(() => box.classList.remove('glitch'), 300);
-  },
-
   /* -------------------------------------------------------------- closing */
   close() {
     if (!this.openKey || this._busy) return;
@@ -200,11 +186,10 @@ const Lightbox = {
 
     box.classList.remove('flying');
     box.classList.add('closing');
-    this._glitch();
     if (window.Audio2) Audio2.blip(false);
 
     const finish = () => {
-      box.classList.remove('open', 'closing', 'glitch');
+      box.classList.remove('open', 'closing');
       box.setAttribute('aria-hidden', 'true');
       document.body.classList.remove('lightbox-open');
 
