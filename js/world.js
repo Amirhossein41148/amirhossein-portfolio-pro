@@ -120,13 +120,13 @@ const FX_LOW = TIER === 'low' || TIER === 'mid';
    ------------------------------------------------------------------------ */
 const TIERS = {
   low:   { particles: 0,   bloom: 0.22, pixelRatio: 1.25, lights: 3,
-           antialias: false, minimap: 200, fog: 0.014, far: 300 },
+           antialias: false, minimap: 200, fog: 0.010, far: 300 },
   mid:   { particles: 180, bloom: 0.24, pixelRatio: 1.5,  lights: 5,
-           antialias: false, minimap: 220, fog: 0.014, far: 340 },
+           antialias: false, minimap: 220, fog: 0.010, far: 340 },
   high:  { particles: 250, bloom: 0.26, pixelRatio: 1.75, lights: 6,
-           antialias: true,  minimap: 240, fog: 0.014, far: 420 },
+           antialias: true,  minimap: 240, fog: 0.009, far: 420 },
   ultra: { particles: 250, bloom: 0.28, pixelRatio: 2,    lights: 6,
-           antialias: true,  minimap: 240, fog: 0.014, far: 420 }
+           antialias: true,  minimap: 240, fog: 0.009, far: 420 }
 };
 
 const CFG = {
@@ -139,10 +139,10 @@ const CFG = {
   pitchLimit: Math.PI / 2.4,
   eyeHeight: 1.72,
   bob: { amp: 0.055, freq: 9.5 },
-  bounds: 52,
-  /* How much of the world the minimap covers: the walkable area (±52) plus
+  bounds: 60,
+  /* How much of the world the minimap covers: the walkable area (±60) plus
      breathing room, so the boundary, zones and gallery rings sit in context. */
-  mapExtent: 100,
+  mapExtent: 74,
 
   tier: TIER,
   gpu: GPU,
@@ -245,7 +245,9 @@ const World = {
     // YXZ: yaw on Y then pitch on X. Any other order bleeds pitch into roll
     // and visibly tilts the horizon while looking around.
     this.camera.rotation.order = 'YXZ';
-    this.camera.position.set(0, CFG.eyeHeight, 10);
+    this.camera.position.set(0, CFG.eyeHeight, 36);
+    this.yaw = 0;
+    this.pitch = -0.02;
 
     /* Reuse the renderer across a retry. Building a second renderer means
        a second context, which is exactly what mobile refuses. */
@@ -276,7 +278,7 @@ const World = {
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.renderer.outputEncoding = THREE.sRGBEncoding;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 1.05;
 
     /* If the context is lost (backgrounded tab, GPU reset, thermal throttle)
        the canvas goes black permanently unless we handle it.
@@ -320,6 +322,7 @@ const World = {
     this._skyDome();
     this._backdrop();
     this._nodes();
+    this._waylines();
     this._galleries();
     this._particles();
 
@@ -360,18 +363,24 @@ const World = {
     this.scene.add(new THREE.AmbientLight(0xdfe4ee, 0.7));
     this.scene.add(new THREE.HemisphereLight(0x2a3040, 0x0a0c10, 0.5));
 
-    this.keyLight = new THREE.DirectionalLight(0xfff1d6, 0.85);
+    this.keyLight = new THREE.DirectionalLight(0xfff1d6, 0.6);
     this.keyLight.position.set(30, 48, 18);
     this.scene.add(this.keyLight);
 
     /* Warm point lights above the three hero zones only (About, Skills,
-       Projects). The tier's light budget still applies — _light() returns
-       null past it and the zone simply stays ambient-lit. */
+       Projects), high and soft. The tier's light budget still applies —
+       _light() returns null past it and the zone stays ambient-lit. For
+       the two gallery wings the light sits 5 units toward the card row,
+       so the exhibits — not the empty zone centre — get the warmth. */
     const hero = { about: 1, skills: 1, projects: 1 };
     DATA.nodes.forEach(n => {
       if (!hero[n.id]) return;
-      const l = this._light(0xffd9a0, 1.6, 30);
-      if (l) { l.position.set(n.x, 6, n.z); this.scene.add(l); }
+      const l = this._light(0xffe2b8, 0.8, 42, 1.6);
+      if (l) {
+        const lx = n.row ? n.x + Math.sign(n.row.cx - n.x) * 5 : n.x;
+        l.position.set(lx, 9, n.z);
+        this.scene.add(l);
+      }
     });
   },
 
@@ -382,7 +391,7 @@ const World = {
     // dark polished floor
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size),
-      new THREE.MeshStandardMaterial({ color: 0x0b0d12, metalness: 0.6, roughness: 0.35 })
+      new THREE.MeshStandardMaterial({ color: 0x0d1016, metalness: 0.12, roughness: 0.82 })
     );
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
@@ -442,7 +451,7 @@ const World = {
     const c = cv.getContext('2d');
     const g = c.createLinearGradient(0, 512, 0, 0);
     g.addColorStop(0, '#0a0c10');
-    g.addColorStop(1, '#12161f');
+    g.addColorStop(1, '#0d1016');
     c.fillStyle = g;
     c.fillRect(0, 0, 4, 512);
     const tex = new THREE.CanvasTexture(cv);
@@ -458,18 +467,36 @@ const World = {
      One distant ring of plain architectural massing: dark flat-shaded boxes,
      no edges, no textures, no beacons. Fog does the rest. */
   _backdrop() {
-    const mat = new THREE.MeshBasicMaterial({ color: 0x0f1218 });
-    const N = 20;
-    for (let k = 0; k < N; k++) {
-      const a = (k / N) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
-      const r = CFG.bounds + 30 + Math.random() * 14;
-      const w = 10 + Math.random() * 12, d = 10 + Math.random() * 12;
-      const h = 10 + Math.random() * 24;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r);
-      m.rotation.y = -a;
-      this.scene.add(m);
-    }
+    /* ONE soft architectural horizon: an open cylinder whose texture is a
+       vertical alpha gradient (lit base fading to nothing) with faint
+       vertical fins and a champagne hairline at the base. No discrete
+       blocks, nothing for the eye to count. */
+    const cv = document.createElement('canvas');
+    cv.width = 1024; cv.height = 256;
+    const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 256, 0, 0);
+    g.addColorStop(0, 'rgba(24,29,40,.55)');
+    g.addColorStop(1, 'rgba(24,29,40,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 1024, 256);
+    c.fillStyle = 'rgba(255,255,255,.035)';
+    for (let x = 0; x < 1024; x += 16) c.fillRect(x, 0, 1, 256);
+    c.fillStyle = 'rgba(200,169,106,.25)';
+    c.fillRect(0, 255, 1024, 1);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.repeat.x = 8;
+    tex.encoding = THREE.sRGBEncoding;
+    const wall = new THREE.Mesh(
+      new THREE.CylinderGeometry(CFG.bounds + 34, CFG.bounds + 34, 30, 96, 1, true),
+      new THREE.MeshBasicMaterial({
+        map: tex, side: THREE.BackSide, transparent: true,
+        depthWrite: false, fog: false
+      })
+    );
+    wall.position.y = 15;
+    wall.renderOrder = -1;
+    this.scene.add(wall);
   },
 
   /* -------------------------------------------------------------- nodes */
@@ -540,10 +567,13 @@ const World = {
       ring.position.y = 0.03;
       g.add(ring);
 
-      // small floating label; base opacity .40, brightens with proximity
-      const label = this._labelSprite(n.label, hex, 5.2);
-      label.position.y = 2.6;
-      label.material.opacity = 0.40;
+      // small floating label — and NOTHING under it: no post, no base, no
+      // line. Base opacity .50, brightening to full with proximity. fog is
+      // off so the word stays legible at plaza distances.
+      const label = this._labelSprite(n.label, hex, 6.2);
+      label.position.y = 3.2;
+      label.material.opacity = 0.50;
+      label.material.fog = false;
       g.add(label);
 
       g.position.set(n.x, 0, n.z);
@@ -554,10 +584,44 @@ const World = {
         position: new THREE.Vector3(n.x, 0, n.z),
         radius: n.radius,
         ring, label,
-        reveal: 0,     // eased proximity factor, driven by _proximity/_animate
+        view: n.view,   // camera framing for teleportTo (Step 6 data)
+        reveal: 0,      // eased proximity factor, driven by _proximity/_animate
         nearK: 0
       });
     });
+  },
+
+  /* ------------------------------------------------------------ waylines
+     Flat hairlines on the floor: one spoke from the medallion edge toward
+     each zone's ring edge, plus the south axis. They read as engraved
+     wayfinding, not as objects. Each plane is rotated flat (order YXZ so
+     the yaw is applied in the plane's own frame) and verified in tests by
+     transforming its end points to world space. */
+  _hairline(x1, z1, x2, z2) {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.10, len),
+      new THREE.MeshBasicMaterial({
+        color: CFG.colors.cyan, transparent: true, opacity: 0.16,
+        side: THREE.DoubleSide, depthWrite: false
+      })
+    );
+    m.rotation.order = 'YXZ';
+    m.rotation.set(-Math.PI / 2, Math.atan2(x2 - x1, z2 - z1), 0);
+    m.position.set((x1 + x2) / 2, 0.028, (z1 + z2) / 2);
+    m.userData.segment = { x1, z1, x2, z2 };
+    this.scene.add(m);
+    return m;
+  },
+
+  _waylines() {
+    DATA.nodes.forEach(n => {
+      const d = Math.hypot(n.x, n.z);
+      if (d < 17) return;
+      const ux = n.x / d, uz = n.z / d;
+      this._hairline(ux * 16.5, uz * 16.5, ux * (d - n.radius), uz * (d - n.radius));
+    });
+    this._hairline(0, 16.5, 0, 34);
   },
 
   /* ══════════════════════════ CARD GALLERIES ══════════════════════════
@@ -637,16 +701,55 @@ const World = {
   },
 
   _galleries() {
+    // one shared soft contact-shadow texture for every card
+    if (!this._shadowTex) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 128;
+      const c = cv.getContext('2d');
+      const g = c.createRadialGradient(64, 64, 4, 64, 64, 62);
+      g.addColorStop(0, 'rgba(0,0,0,.85)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+      this._shadowTex = tex;
+    }
+
     DATA.nodes.forEach(node => {
-      if (!node.gallery) return;
+      if (!node.gallery || !node.row) return;
       const list = DATA.cards[node.gallery];
       const size = SIZES.card;
-      const R = list.length >= 4 ? 9.2 : 7.4;
+      const row = node.row;
+      const rowLen = (list.length - 1) * row.gap;
+
+      // runway: a quiet dark strip under the row, with a hairline edge
+      const runway = new THREE.Mesh(
+        new THREE.PlaneGeometry(7, rowLen + 6),
+        new THREE.MeshBasicMaterial({ color: 0x11151c, transparent: true, opacity: 0.85 })
+      );
+      runway.rotation.x = -Math.PI / 2;
+      runway.position.set(row.cx, 0.022, row.cz);
+      this.scene.add(runway);
+
+      const hw = 3.5, hh = (rowLen + 6) / 2;
+      const edgeGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-hw, 0, -hh), new THREE.Vector3(hw, 0, -hh),
+        new THREE.Vector3(hw, 0, hh), new THREE.Vector3(-hw, 0, hh)
+      ]);
+      const edge = new THREE.LineLoop(edgeGeo, new THREE.LineBasicMaterial({
+        color: CFG.colors.cyan, transparent: true, opacity: 0.25
+      }));
+      edge.position.set(row.cx, 0.03, row.cz);
+      this.scene.add(edge);
 
       list.forEach((entry, i) => {
-        const t = (i / list.length) * Math.PI * 2 - Math.PI / 2;
-        const x = node.x + Math.cos(t) * R;
-        const z = node.z + Math.sin(t) * R;
+        const off = (i - (list.length - 1) / 2) * row.gap;
+        const x = row.cx + row.ax * off;
+        const z = row.cz + row.az * off;
 
         const built = this._makeCardMesh(entry, size, node.gallery);
         const { mesh, frame, worldW, worldH, canvas, srcW, srcH } = built;
@@ -657,13 +760,16 @@ const World = {
         this.scene.add(frame);
         this.scene.add(mesh);
 
-        // slim floor plate under the exhibit (0.9 x 1.0 footprint, 0.12 high)
-        const plate = new THREE.Mesh(
-          new THREE.BoxGeometry(0.9, 0.12, 1.0),
-          new THREE.MeshStandardMaterial({ color: 0x10131a, metalness: 0.6, roughness: 0.4 })
+        // soft contact shadow grounding the floating card
+        const shadow = new THREE.Mesh(
+          new THREE.CircleGeometry(1.7, 24),
+          new THREE.MeshBasicMaterial({
+            map: this._shadowTex, transparent: true, opacity: 0.45, depthWrite: false
+          })
         );
-        plate.position.set(x, 0.06, z);
-        this.scene.add(plate);
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.set(x, 0.027, z);
+        this.scene.add(shadow);
 
         this.cards.push({
           kind: node.gallery, key: entry.key, mesh, frame,
@@ -773,25 +879,25 @@ const World = {
 
   teleportTo(id) {
     const n = this.nodes.find(x => x.id === id);
-    if (!n) return;
-    const len = Math.hypot(n.position.x, n.position.z) || 1;
-    const k = (len + 7) / len;
-    this.camera.position.set(n.position.x * k, CFG.eyeHeight, n.position.z * k);
-    this.yaw = Math.atan2(
-      this.camera.position.x - n.position.x,
-      this.camera.position.z - n.position.z
-    );
-    this.pitch = -0.05;
+    if (!n || !n.view) return;
+    const v = n.view;
+    const camX = v.cam[0], camZ = v.cam[1];
+    const lookX = v.look[0], lookY = v.look[1], lookZ = v.look[2];
+    this.camera.position.set(camX, CFG.eyeHeight, camZ);
+    this.yaw = Math.atan2(camX - lookX, camZ - lookZ);
+    const flat = Math.hypot(lookX - camX, lookZ - camZ);
+    const pitch = Math.atan2(lookY - CFG.eyeHeight, flat);
+    this.pitch = Math.max(-CFG.pitchLimit, Math.min(CFG.pitchLimit, pitch));
     this.vel.set(0, 0, 0);
     /* The nav click / number key that called this opens the destination
        panel itself. Claim the destination here and hold proximity off until
        the player walks away from the landing spot — otherwise the very next
-       proximity pass (the camera lands 7 units OUTSIDE the destination zone,
-       often still inside the zone the player came from) slams the panel the
-       nav just opened. */
+       proximity pass (the camera lands OUTSIDE the destination zone, often
+       still inside the zone the player came from) slams the panel the nav
+       just opened. */
     this.activeNode = id;
     this.openedBy = 'nav';
-    this.navHold = { x: this.camera.position.x, z: this.camera.position.z };
+    this.navHold = { x: camX, z: camZ };
     this.dismissed = null;
   },
 
@@ -800,7 +906,7 @@ const World = {
        looking. Without this you could drift away while reading a card and the
        "fly back to its place" animation would land somewhere meaningless. */
     if (this.inputBlocked) {
-      this.vel.lerp(new THREE.Vector3(), Math.min(1, CFG.friction * dt));
+      this.vel.lerp(this._zero || (this._zero = new THREE.Vector3()), Math.min(1, CFG.friction * dt));
       this.camera.position.addScaledVector(this.vel, dt);
       this.camera.rotation.set(this.pitch, this.yaw, 0);
       return;
@@ -817,15 +923,17 @@ const World = {
     const target = CFG.walkSpeed * (sprint ? CFG.sprintMul : 1) * (mag || 0);
 
     const fwd = this._tmpV.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const wish = new THREE.Vector3().addScaledVector(fwd, f).addScaledVector(right, r);
+    const right = (this._right || (this._right = new THREE.Vector3()))
+      .set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    const wish = (this._wish || (this._wish = new THREE.Vector3()))
+      .set(0, 0, 0).addScaledVector(fwd, f).addScaledVector(right, r);
 
     if (wish.lengthSq() > 0.0001 && target > 0) {
       wish.normalize().multiplyScalar(target);
       this.vel.lerp(wish, Math.min(1, CFG.accel * dt));
       this.bobT += dt * CFG.bob.freq * (sprint ? 1.35 : 1);
     } else {
-      this.vel.lerp(new THREE.Vector3(), Math.min(1, CFG.friction * dt));
+      this.vel.lerp(this._zero || (this._zero = new THREE.Vector3()), Math.min(1, CFG.friction * dt));
       this.bobT += dt * 1.6;
     }
 
@@ -944,8 +1052,8 @@ const World = {
       const target = n.nearK || 0;
       n.reveal += (target - n.reveal) * Math.min(1, dt * 5);
       n.ring.material.opacity = 0.10 + n.reveal * 0.25;
-      n.label.material.opacity = 0.40 + n.reveal * 0.60;
-      n.label.position.y = 2.6 + Math.sin(t * 1.2 + i) * 0.05;
+      n.label.material.opacity = 0.50 + n.reveal * 0.50;
+      n.label.position.y = 3.2 + Math.sin(t * 1.2 + i) * 0.05;
     });
 
     // cards: a barely-there float and a very slight frame breathing

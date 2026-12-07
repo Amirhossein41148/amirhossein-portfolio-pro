@@ -189,7 +189,7 @@ const UI = {
             <p>${c.value}</p>
           </a>`).join('')}
       </div>
-      <p class="hintline">Open to freelance editing, motion design and interactive web / 3D work.</p>`));
+      <p class="hintline">Open to freelance video editing and motion design work.</p>`));
 
     this.el.panels.innerHTML = html.join('');
     this._fillArtSlots();
@@ -438,7 +438,7 @@ const UI = {
     const L = this.mapCss || S;           // logical (CSS) size
     const k = S / 240;                    // detail scale factor
 
-    /* The map covers more than the walkable area (±52) so the boundary,
+    /* The map covers more than the walkable area (±60) so the boundary,
        zones and gallery rings sit in context. */
     const E = CFG.mapExtent;
     const B = CFG.bounds;
@@ -475,19 +475,32 @@ const UI = {
     c.strokeRect(b0, b0, b1 - b0, b1 - b0);
     c.setLineDash([]);
 
-    // gallery ring guides
-    if (L >= 170) {
-      DATA.nodes.forEach(n => {
-        if (!n.gallery) return;
-        const R = DATA.cards[n.gallery].length >= 4 ? 9.2 : 7.4;
-        c.strokeStyle = '#' + n.colour.toString(16).padStart(6, '0') + '33';
-        c.setLineDash([3 * k, 3 * k]);
-        c.beginPath();
-        c.arc(toPx(n.x), toPx(n.z), (R / (E * 2)) * S, 0, Math.PI * 2);
-        c.stroke();
-        c.setLineDash([]);
-      });
-    }
+    // axial wayfinding hairlines (champagne, faint)
+    c.strokeStyle = 'rgba(200,169,106,.12)';
+    c.lineWidth = 1;
+    DATA.nodes.forEach(n => {
+      const d = Math.hypot(n.x, n.z);
+      if (d < 17) return;
+      const ux = n.x / d, uz = n.z / d;
+      c.beginPath();
+      c.moveTo(toPx(ux * 16.5), toPx(uz * 16.5));
+      c.lineTo(toPx(ux * (d - n.radius)), toPx(uz * (d - n.radius)));
+      c.stroke();
+    });
+    c.beginPath(); c.moveTo(toPx(0), toPx(16.5)); c.lineTo(toPx(0), toPx(34)); c.stroke();
+
+    // gallery runways: thin rectangles under each card row
+    DATA.nodes.forEach(n => {
+      if (!n.gallery || !n.row) return;
+      const list = DATA.cards[n.gallery];
+      const rowLen = (list.length - 1) * n.row.gap + 6;
+      const wWorld = n.row.az === 1 ? 7 : rowLen;
+      const hWorld = n.row.az === 1 ? rowLen : 7;
+      const x = toPx(n.row.cx), y = toPx(n.row.cz);
+      const w = (wWorld / (E * 2)) * S, h = (hWorld / (E * 2)) * S;
+      c.strokeStyle = 'rgba(200,169,106,.22)';
+      c.strokeRect(x - w / 2, y - h / 2, w, h);
+    });
 
     // card stands
     World.cards.forEach(cd => {
@@ -519,21 +532,70 @@ const UI = {
       c.fill();
       c.restore();
 
-      if (L >= 160) {
-        // labels get a dark halo so they stay readable over the backdrop
-        const fs = Math.max(7, Math.round(7.5 * k));
-        c.font = `700 ${fs}px Manrope, "Segoe UI", system-ui, sans-serif`;
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        const ly = y - 10 * k;
+    });
+
+    /* Zone labels: collision-aware placement. Candidates in order —
+       outward (right-aligned ending 7k left of the dot for x<-8,
+       left-aligned starting 7k right for x>8, centred above for the
+       axis) — then above, below, inward. A candidate is rejected if it
+       leaves the canvas or touches a placed label or any dot. On small
+       maps, numerals (nav order) replace the words. */
+    const dotPx = DATA.nodes.map(n => ({ x: toPx(n.x), y: toPx(n.z), r: 4.4 * k }));
+    if (L >= 160) {
+      const fs = Math.max(7, Math.round(7.5 * k));
+      c.font = `700 ${fs}px Manrope, "Segoe UI", system-ui, sans-serif`;
+      c.textBaseline = 'middle';
+      const placed = [];
+      const hits = (r) => placed.some(q =>
+        r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y) ||
+        dotPx.some(d => r.x - 2 * k < d.x + d.r && r.x + r.w + 2 * k > d.x - d.r &&
+                         r.y - 2 * k < d.y + d.r && r.y + r.h + 2 * k > d.y - d.r);
+      DATA.nodes.forEach(n => {
+        const hex = '#' + n.colour.toString(16).padStart(6, '0');
+        const active = UI.current === n.id;
+        const dx = toPx(n.x), dy = toPx(n.z);
+        const w = c.measureText(n.label).width, h = fs + 2 * k;
+        const cand = [];
+        if (n.x < -8) cand.push({ x: dx - 7 * k - w, y: dy - h / 2, align: 'left' });
+        else if (n.x > 8) cand.push({ x: dx + 7 * k, y: dy - h / 2, align: 'left' });
+        else cand.push({ x: dx - w / 2, y: dy - 10 * k - h / 2, align: 'left' });
+        cand.push({ x: dx - w / 2, y: dy - 10 * k - h / 2, align: 'left' });
+        cand.push({ x: dx - w / 2, y: dy + 10 * k - h / 2, align: 'left' });
+        if (n.x < -8) cand.push({ x: dx + 7 * k, y: dy - h / 2, align: 'left' });
+        else if (n.x > 8) cand.push({ x: dx - 7 * k - w, y: dy - h / 2, align: 'left' });
+        else cand.push({ x: dx - w / 2, y: dy + 10 * k - h / 2, align: 'left' });
+        let pick = null;
+        for (const cd of cand) {
+          const r = { x: cd.x, y: cd.y, w, h };
+          if (r.x < 2 || r.y < 2 || r.x + r.w > S - 2 || r.y + r.h > S - 2) continue;
+          if (hits(r)) continue;
+          pick = cd; break;
+        }
+        if (!pick) pick = cand[0];
+        placed.push({ x: pick.x, y: pick.y, w, h });
+        c.textAlign = 'left';
         c.lineWidth = Math.max(2, 3 * k);
         c.strokeStyle = 'rgba(10,12,16,.9)';
-        c.strokeText(n.label, x, ly);
+        c.strokeText(n.label, pick.x, pick.y + h / 2);
         c.fillStyle = active ? hex : 'rgba(236,235,230,.8)';
-        c.fillText(n.label, x, ly);
+        c.fillText(n.label, pick.x, pick.y + h / 2);
         c.lineWidth = 1;
-      }
-    });
+      });
+    } else {
+      const fs = Math.max(7, Math.round(7 * k));
+      c.font = `700 ${fs}px Manrope, "Segoe UI", system-ui, sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      DATA.nodes.forEach((n, idx) => {
+        const x = toPx(n.x) + 5 * k, y = toPx(n.z) - 5 * k;
+        c.lineWidth = Math.max(2, 3 * k);
+        c.strokeStyle = 'rgba(10,12,16,.9)';
+        c.strokeText(String(idx + 1), x, y);
+        c.fillStyle = 'rgba(236,235,230,.85)';
+        c.fillText(String(idx + 1), x, y);
+        c.lineWidth = 1;
+      });
+    }
 
     // player: view cone + arrow
     const px = toPx(World.camera.position.x), py = toPx(World.camera.position.z);

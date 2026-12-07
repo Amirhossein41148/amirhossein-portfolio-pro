@@ -287,6 +287,7 @@ body.panel-open .radar{opacity:.5}
 
 /* ─────────────────────────────────────────── cards */
 .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
+.grid2 > .card.contact:only-child{grid-column:1/-1}
 .card{
   display:block;background:rgba(200,169,106,.035);
   border:1px solid rgba(200,169,106,.16);border-radius:8px;
