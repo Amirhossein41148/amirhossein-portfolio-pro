@@ -10,6 +10,7 @@ const Audio2 = {
   _decks: null, _active: 0, _xf: 8, _xfBusy: false, _xfFrom: 0, _xfT0: 0,
   _direct: false, _poll: null, _suspendTO: null, _xfTO: null, _volInt: null,
   _armed: false, _stateWired: false, _sfxN: 0, _noiseBuf: null,
+  _fadingOut: false, _unlocking: false, _gestureStart: -1,
   _live() { return !!(this.on && this.ctx && this.ctx.state === 'running'); },
   _deck() { return this._decks ? this._decks[this._active] : null; },
   _unlocked() { const d = this._deck(); return !!(this.ctx && this.ctx.state === 'running' && d && d.playing); },
@@ -22,16 +23,26 @@ const Audio2 = {
     try { this.on = localStorage.getItem(this.KEY) === 'on'; } catch (e) { this.on = false; }
     this._unlockEvents = ['touchend', 'pointerup', 'click', 'keydown'];
     this._unlockHandler = async () => {
-      if (!this.on || this._failed) return;
-      if (!this.started) this._start();
-      if (this.ctx && this.ctx.state !== 'running') { try { await this.ctx.resume(); } catch (e) {} }
-      const d = this._deck();
-      if (d && d.el.paused && !document.hidden) this._play(d);
-      if (this._unlocked()) this._removeUnlock();
-      this._paint();
+      if (!this.on || this._failed || this._unlocking) return;
+      this._unlocking = true;
+      try {
+        if (!this.started) { this._start(); this._gestureStart = Date.now(); }
+        if (this._failed) return;
+        this._resumePlayback(this.FADE_IN_TC);
+        if (this.ctx && this.ctx.state !== 'running') {
+          try { await this.ctx.resume(); } catch (e) {}
+          if (this.on && !this._fadingOut && !this._xfBusy) this._fadeIn(this.FADE_IN_TC);
+        }
+        if (this._unlocked()) this._removeUnlock();
+        this._paint();
+      } finally { this._unlocking = false; }
     };
     if (this.on) this._armUnlock();
-    if (this._btn) this._btn.addEventListener('click', e => { e.stopPropagation(); this.toggle(); });
+    if (this._btn) this._btn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (this._gestureStart >= 0 && Date.now() - this._gestureStart < 1000) { this._gestureStart = -1; return; }
+      this.toggle();
+    });
     document.addEventListener('visibilitychange', () => this._vis());
     if ('mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
       try {
@@ -115,7 +126,11 @@ const Audio2 = {
     this.started = true;
     if (!this._stateWired) {
       this._stateWired = true;
-      ctx.addEventListener('statechange', () => { if (this._unlocked()) this._removeUnlock(); else if (this.on) this._armUnlock(); this._paint(); });
+      ctx.addEventListener('statechange', () => {
+        if (this._unlocked()) this._removeUnlock(); else if (this.on) this._armUnlock();
+        if (ctx.state === 'running' && this.on && !this._fadingOut && !this._xfBusy && this.started) this._fadeIn(this.FADE_IN_TC);
+        this._paint();
+      });
     }
     const ua = navigator.userAgent || '';
     if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
@@ -146,11 +161,14 @@ const Audio2 = {
   _fadeIn(tc) { this._fadeTo(this.LEVEL, tc || this.FADE_IN_TC, true); },
   _fadeOut() { this._fadeTo(0.0001, this.FADE_OUT_TC, false); },
   _fadeTo(v, tc, isIn) {
+    this._fadingOut = !isIn;
     if (!this.ctx) return;
     if (this._direct) { const tg = [0, 0]; if (isIn) tg[this._active] = this.LEVEL; this._volTo(tg[0], tg[1], tc); }
     else if (this.master) {
-      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.master.gain.setTargetAtTime(v, this.ctx.currentTime, tc);
+      const t = this.ctx.currentTime, p = this.master.gain;
+      p.cancelScheduledValues(t);
+      p.setValueAtTime(p.value, t);
+      p.setTargetAtTime(v, t, tc);
     }
   },
   _volTo(t0, t1, tc) {
