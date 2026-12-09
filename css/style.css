@@ -959,3 +959,14 @@ body.is-mobile .card.art{cursor:auto}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+/* Center desktop nav truly on viewport regardless of brand vs icons width */
+@media (min-width: 901px) {
+  .topbar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+  }
+  .topbar > :first-child { justify-self: start; }
+  .topbar .nav { justify-self: center; }
+  .topbar .topright { justify-self: end; }
+}
