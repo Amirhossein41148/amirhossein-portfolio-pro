@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Amirhossein Safaei — Video Editor & Motion Designer</title>
 <meta name="description" content="Portfolio of Amirhossein Safaei — video editor and motion designer working in Premiere Pro, After Effects and Photoshop. Includes Harmonia, a music player for Linux, Windows and Android. Presented as a walkable 3D scene with five sections: About, Skills, Projects, Experience and Contact.">
 <meta property="og:title" content="Amirhossein Safaei — Video Editor & Motion Designer">
@@ -70,8 +70,8 @@
     var bar = document.getElementById('loadBar');
     var stat = document.getElementById('loadStat');
 
-    if (bar) bar.style.background = '#ff5c7a';
-    if (stat) { stat.textContent = title; stat.style.color = '#ff5c7a'; }
+    if (bar) bar.style.background = '#d97a7a';
+    if (stat) { stat.textContent = title; stat.style.color = '#d97a7a'; }
 
     var gpu = window.GPU || {};
     var lines = [
@@ -104,31 +104,31 @@
     if (box) {
       box.setAttribute('style',
         'position:fixed;inset:0;z-index:99999;display:block;overflow:auto;'
-        + 'background:#04040a;color:#e9ecff;padding:18px;'
+        + 'background:#0a0c10;color:#ecebe6;padding:18px;'
         + 'font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;'
         + 'line-height:1.5');
       var card = box.firstElementChild;
       if (card) {
         card.setAttribute('style',
-          'max-width:640px;margin:0 auto;border:1px solid #ff5c7a;'
-          + 'border-radius:10px;padding:18px;background:#0a0a14');
+          'max-width:640px;margin:0 auto;border:1px solid #d97a7a;'
+          + 'border-radius:10px;padding:18px;background:#10131a');
       }
       var h = box.getElementsByTagName('h3')[0];
       if (h) h.setAttribute('style',
-        'color:#ff5c7a;font-size:15px;margin:0 0 12px;letter-spacing:.12em');
+        'color:#d97a7a;font-size:15px;margin:0 0 12px;letter-spacing:.12em');
       if (pre) pre.setAttribute('style',
         'white-space:pre-wrap;word-break:break-word;font-size:12px;'
-        + 'color:#b9c0e0;background:#000;border:1px solid #222;border-radius:6px;'
+        + 'color:#ecebe6;background:#000;border:1px solid #222;border-radius:6px;'
         + 'padding:11px;margin:0 0 14px');
       var ps = box.getElementsByTagName('p');
       for (var i = 0; i < ps.length; i++) {
-        ps[i].setAttribute('style', 'color:#8d93b5;font-size:13px;margin:0 0 12px');
+        ps[i].setAttribute('style', 'color:#8f939c;font-size:13px;margin:0 0 12px');
       }
       var as = box.getElementsByTagName('a');
       for (var j = 0; j < as.length; j++) {
         as[j].setAttribute('style',
           'display:block;text-align:center;padding:13px;margin:0 0 9px;'
-          + 'border:1px solid #00f5ff;border-radius:8px;color:#00f5ff;'
+          + 'border:1px solid #c8a96a;border-radius:8px;color:#c8a96a;'
           + 'text-decoration:none;font-weight:700;letter-spacing:.08em');
       }
     }
@@ -288,7 +288,7 @@
     </div>
     <div class="keys"><span class="k wide">MOUSE</span><span class="kl">LOOK</span></div>
     <div class="keys"><span class="k wide">SHIFT</span><span class="kl">SPRINT</span></div>
-    <div class="keys"><span class="k">1</span>–<span class="k">5</span><span class="kl">WARP</span></div>
+    <div class="keys"><span class="k">1</span>–<span class="k">5</span><span class="kl">SECTIONS</span></div>
     <div class="keys"><span class="k wide">ESC</span><span class="kl">RELEASE</span></div>
   </div>
 
@@ -333,11 +333,11 @@
       <tr><td><b>Mouse</b></td><td>Look around</td></tr>
       <tr><td><b>Click a card</b></td><td>Open it full size</td></tr>
       <tr><td><b>Shift</b></td><td>Sprint</td></tr>
-      <tr><td><b>1 – 5</b></td><td>Go to a section</td></tr>
+      <tr><td><b>1 – 5</b></td><td>Fly to a section</td></tr>
       <tr><td><b>B</b></td><td>Toggle effects</td></tr>
       <tr><td><b>M</b></td><td>Sound on / off</td></tr>
       <tr><td><b>H</b> / <b>?</b></td><td>This panel</td></tr>
-      <tr><td><b>Esc</b></td><td>Release mouse / close</td></tr>
+      <tr><td><b>Esc</b></td><td>Cancel flight · release mouse · close</td></tr>
     </table>
     <h3>PHONE</h3>
     <table>
@@ -348,7 +348,7 @@
       <tr><td><b>Double-tap</b></td><td>Open / close panel</td></tr>
     </table>
     <h3>TIP</h3>
-    <p>Walk into a section and its panel opens by itself. The card stands always turn to face you, so text is never reversed. Select any card — in a panel or out in the ring — to view it full size in the centre of the screen.</p>
+    <p>Walk into a section and its panel opens by itself. The card stands always turn to face you, so text is never reversed. Select any card — in a panel or out in the gallery — to view it full size in the centre of the screen.</p>
     <h3>DISPLAY</h3>
     <p>Reduce visual effects (post-processing) if the scene feels heavy on your device. Shortcut: <b>B</b>.</p>
     <button class="btn" id="fxToggle" aria-pressed="false">Reduce effects: Off</button>
@@ -418,8 +418,6 @@
 <script src="./vendor/CopyShader.js"></script>
 <script src="./vendor/LuminosityHighPassShader.js"></script>
 <script src="./vendor/UnrealBloomPass.js"></script>
-<script src="./vendor/RGBShiftShader.js"></script>
-<script src="./vendor/FilmShader.js"></script>
 
 <!-- ░░ app ░░ -->
 <script src="./js/data.js"></script>

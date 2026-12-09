@@ -93,10 +93,10 @@ const PRO_CARD_SPECS = {
   premiere:   { mono:'Pr', title:'PREMIERE PRO',    sub:'VIDEO EDITING',        accent:'#9999ff' },
   photoshop:  { mono:'Ps', title:'PHOTOSHOP',       sub:'IMAGE & DESIGN',       accent:'#31a8ff' },
   afterfx:    { mono:'Ae', title:'AFTER EFFECTS',   sub:'MOTION GRAPHICS · VFX', accent:'#d291ff' },
-  motion:     { mono:'Mo', title:'MOTION DESIGN',   sub:'ANIMATION & RHYTHM',   accent:'#ff5c8a' },
+  motion:     { mono:'Mo', title:'MOTION DESIGN',   sub:'ANIMATION & RHYTHM',   accent:'#c98aa0' },
   // projects
-  harmonia:    { mono:'Ha', title:'HARMONIA',       sub:'MUSIC PLAYER · v3.0.0', accent:'#00f5ff' },
-  portfolio3d: { mono:'3D', title:'3D PORTFOLIO',   sub:'INTERACTIVE 3D SHOWCASE', accent:'#bf00ff' }
+  harmonia:    { mono:'Ha', title:'HARMONIA',       sub:'MUSIC PLAYER · v3.0.0', accent:'#7fb7bd' },
+  portfolio3d: { mono:'3D', title:'3D PORTFOLIO',   sub:'INTERACTIVE 3D SHOWCASE', accent:'#a58fc4' }
 };
 
 function drawProCard(spec) {
@@ -157,8 +157,8 @@ function drawProfile(ctx, W, H) {
   ctx.quadraticCurveTo(cx + s * 1.55, cy + s * 0.80, cx + s * 1.75, H);
   ctx.closePath(); ctx.fill();
   // collar
-  P.glow(ctx, '#00f5ff', 18, () => {
-    ctx.strokeStyle = '#00f5ff'; ctx.lineWidth = Math.max(2, s * 0.075);
+  P.glow(ctx, '#c8a96a', 18, () => {
+    ctx.strokeStyle = '#c8a96a'; ctx.lineWidth = Math.max(2, s * 0.075);
     ctx.beginPath();
     ctx.moveTo(cx - s * 0.85, cy + s * 0.78);
     ctx.quadraticCurveTo(cx, cy + s * 1.05, cx + s * 0.85, cy + s * 0.78);
@@ -175,17 +175,17 @@ function drawProfile(ctx, W, H) {
   ctx.fill();
   P.avatarFace(ctx, cx, cy - s * 0.10, s * 0.70);
   // visor glow across the eyes
-  P.glow(ctx, '#00f5ff', 22, () => {
-    ctx.fillStyle = 'rgba(0,245,255,.20)';
+  P.glow(ctx, '#c8a96a', 22, () => {
+    ctx.fillStyle = 'rgba(200,169,106,.20)';
     ctx.fillRect(cx - s * 0.92, cy - s * 0.34, s * 1.84, s * 0.30);
-    ctx.strokeStyle = 'rgba(0,245,255,.75)'; ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(200,169,106,.75)'; ctx.lineWidth = 2;
     ctx.strokeRect(cx - s * 0.92, cy - s * 0.34, s * 1.84, s * 0.30);
   });
   P.scan(ctx, W, H, 0.05);
-  P.frame(ctx, W, H, '#bf00ff');
+  P.frame(ctx, W, H, '#c8a96a');
   ctx.textAlign = 'center';
-  P.glow(ctx, '#00f5ff', 16, () => {
-    ctx.fillStyle = '#e9ecff';
+  P.glow(ctx, '#c8a96a', 16, () => {
+    ctx.fillStyle = '#ecebe6';
     ctx.font = `700 ${Math.round(W * 0.072)}px Manrope, "Segoe UI", system-ui, sans-serif`;
     ctx.fillText('AS', cx, H * 0.93);
   });
@@ -212,8 +212,8 @@ function makePoster(key, W = 600, H = 900) {
     fn(ctx, W, H);
   } else {
     ctx.fillStyle = '#12121c'; ctx.fillRect(0, 0, W, H);
-    P.frame(ctx, W, H, '#00f5ff');
-    P.caption(ctx, W, H, String(key).toUpperCase(), 'no artwork yet', '#00f5ff');
+    P.frame(ctx, W, H, '#c8a96a');
+    P.caption(ctx, W, H, String(key).toUpperCase(), 'no artwork yet', '#c8a96a');
   }
   _posterCache[id] = cv;
   return cv;
@@ -307,7 +307,7 @@ function imgQueueState() { return { queued: _imgQueue.length, active: _imgActive
 
 function decorate(ctx, W, H, decor) {
   if (!decor) return;
-  const accent = decor.accent || '#00f5ff';
+  const accent = decor.accent || '#c8a96a';
   P.scan(ctx, W, H, 0.045);
   P.frame(ctx, W, H, accent);
   if (decor.title) P.caption(ctx, W, H, decor.title, decor.sub || '', accent);

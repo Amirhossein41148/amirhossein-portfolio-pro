@@ -77,7 +77,7 @@ const Lightbox = {
     this._lastFocus = document.activeElement;
 
     // ---- text + accent
-    this.el.card.style.setProperty('--accent', entry.css || '#00f5ff');
+    this.el.card.style.setProperty('--accent', entry.css || '#c8a96a');
     this.el.title.textContent = entry.title || entry.name || key.toUpperCase();
     this.el.sub.textContent = entry.sub || entry.note || '';
     this.el.note.textContent = (entry.sub && entry.note) ? entry.note : '';

@@ -12,7 +12,7 @@
     // route through the boot guard so the report carries the full diagnostics
     if (window.__bootFail) { window.__bootFail(msg, detail); return; }
     const l = document.getElementById('loadStat');
-    if (l) { l.textContent = msg; l.style.color = '#ff5c7a'; }
+    if (l) { l.textContent = msg; l.style.color = '#d97a7a'; }
     console.error('[boot]', msg, detail || '');
   }
 

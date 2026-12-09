@@ -15,7 +15,7 @@
   pulse, no arpeggiator, no synthesizer, no pads, no vocals.
   (Two candidates were prepared — piano + solo cello, and piano +
   chamber strings; the selected winner was renamed to `ambient.mp3`.)
-- **Duration:** 180 s (as generated)
+- **Duration:** ≈60 s (as generated)
 - **Loudness:** Production target −22 LUFS integrated, −3 dBFS true
   peak, LRA ≈ 7 LU (normalized before commit)
 - **Format:** MP3, 128 kbps CBR, 44.1 kHz, stereo (≤3.5MB budget)

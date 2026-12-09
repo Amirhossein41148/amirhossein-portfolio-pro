@@ -791,10 +791,12 @@ const World = {
     const N = CFG.q.particles;
     if (!N) { this.particles = null; return; }
     const pos = new Float32Array(N * 3);
+    let seed = 1234567;   // deterministic LCG: same dust field on every load
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
     for (let i = 0; i < N; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * (CFG.bounds * 2);
-      pos[i * 3 + 1] = 0.3 + Math.random() * 6.5;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * (CFG.bounds * 2);
+      pos[i * 3] = (rnd() - 0.5) * (CFG.bounds * 2);
+      pos[i * 3 + 1] = 0.3 + rnd() * 6.5;
+      pos[i * 3 + 2] = (rnd() - 0.5) * (CFG.bounds * 2);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -1037,7 +1039,7 @@ const World = {
     );
 
     // obstacle pass: if the sampled path clips a card, bend both control
-    // points sideways (perpendicular to the chord), away from the card
+    // points sideways (perpendicular to the flight path), away from the card
     let bc1 = c1, bc2 = c2;
     let bestBad = this._pathViolations(p0, c1, c2, p1);
     if (bestBad > 0) {
