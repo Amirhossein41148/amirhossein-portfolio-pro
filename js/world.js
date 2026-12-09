@@ -119,14 +119,14 @@ const FX_LOW = TIER === 'low' || TIER === 'mid';
    and column glow fall back to additive meshes, which cost zero uniforms.
    ------------------------------------------------------------------------ */
 const TIERS = {
-  low:   { particles: 0,   bloom: 0.22, pixelRatio: 1.25, lights: 3,
-           antialias: false, minimap: 200, fog: 0.010, far: 300 },
-  mid:   { particles: 180, bloom: 0.24, pixelRatio: 1.5,  lights: 5,
-           antialias: false, minimap: 220, fog: 0.010, far: 340 },
-  high:  { particles: 250, bloom: 0.26, pixelRatio: 1.75, lights: 6,
-           antialias: true,  minimap: 240, fog: 0.009, far: 420 },
-  ultra: { particles: 250, bloom: 0.28, pixelRatio: 2,    lights: 6,
-           antialias: true,  minimap: 240, fog: 0.009, far: 420 }
+  low:   { particles: 0,   bloom: 0.15, pixelRatio: 1.5,  lights: 3,
+           antialias: false, minimap: 200, fog: 0.009, far: 300 },
+  mid:   { particles: 180, bloom: 0.17, pixelRatio: 1.75, lights: 5,
+           antialias: false, minimap: 220, fog: 0.008, far: 340 },
+  high:  { particles: 250, bloom: 0.18, pixelRatio: 2,    lights: 6,
+           antialias: true,  minimap: 240, fog: 0.0065, far: 420 },
+  ultra: { particles: 250, bloom: 0.20, pixelRatio: 2.5,  lights: 6,
+           antialias: true,  minimap: 240, fog: 0.0065, far: 420 }
 };
 
 const CFG = {
@@ -212,6 +212,8 @@ const World = {
     this.nodes = [];
     this.cards = [];
     this.particles = null;
+    this._shafts = null;
+    this._govAcc = 0; this._govFrames = 0; this._govCool = 0;
     this.lightsUsed = 0;
     this.renderFails = 0;
 
@@ -276,8 +278,13 @@ const World = {
     }
 
     /* Mobile GPUs are fill-rate bound: at devicePixelRatio 3 a 1080p phone
-       renders ~7M pixels a frame and thermally throttles within seconds. */
+       renders ~7M pixels a frame and thermally throttles within seconds.
+       The tier value is the CAP; the governor in frame() steps the live
+       ratio down (and back up) from here as frame times demand. */
     const dpr = Math.min(devicePixelRatio || 1, CFG.q.pixelRatio);
+    this._prCap = dpr;
+    this._pr = dpr;
+    this._govAcc = 0; this._govFrames = 0; this._govCool = 0;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.renderer.outputEncoding = THREE.sRGBEncoding;
@@ -325,6 +332,7 @@ const World = {
     this._ground();
     this._skyDome();
     this._backdrop();
+    this._hall();
     this._nodes();
     this._waylines();
     this._galleries();
@@ -389,13 +397,59 @@ const World = {
   },
 
   /* -------------------------------------------------------------- ground */
+  /* Polished dark floor texture (POT, repeated): near-black panels with
+     faint large-format seams and a broad diagonal sheen — a fake
+     reflection gradient, no real reflector. Mipmaps + anisotropy keep
+     the seams from shimmering at grazing angles. */
+  _floorTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 1024;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#0d1016';
+    c.fillRect(0, 0, 1024, 1024);
+    c.strokeStyle = 'rgba(255,255,255,.030)';
+    c.lineWidth = 2;
+    for (let i = 0; i <= 4; i++) {
+      const p = i * 256;
+      c.beginPath(); c.moveTo(p, 0); c.lineTo(p, 1024); c.stroke();
+      c.beginPath(); c.moveTo(0, p); c.lineTo(1024, p); c.stroke();
+    }
+    const g = c.createLinearGradient(0, 0, 1024, 1024);
+    g.addColorStop(0, 'rgba(255,226,184,0)');
+    g.addColorStop(0.5, 'rgba(255,226,184,.055)');
+    g.addColorStop(1, 'rgba(255,226,184,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 1024, 1024);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(8, 8);
+    tex.encoding = THREE.sRGBEncoding;
+    return this._texSetup(tex, cv);
+  },
+
+  /* Soft radial gradient sprite texture (POT), shared by the centre
+     light pool and its contact shadow. */
+  _radialTexture(inner, outer) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 512;
+    const c = cv.getContext('2d');
+    const g = c.createRadialGradient(256, 256, 8, 256, 256, 254);
+    g.addColorStop(0, inner);
+    g.addColorStop(1, outer);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 512, 512);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.encoding = THREE.sRGBEncoding;
+    return this._texSetup(tex, cv);
+  },
+
   _ground() {
     const size = CFG.bounds * 2 + 46;
 
     // dark polished floor
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size),
-      new THREE.MeshStandardMaterial({ color: 0x0d1016, metalness: 0.12, roughness: 0.82 })
+      new THREE.MeshStandardMaterial({ map: this._floorTexture(), metalness: 0.25, roughness: 0.62 })
     );
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
@@ -407,45 +461,31 @@ const World = {
     grid.position.y = 0.02;
     this.scene.add(grid);
 
-    // circular plaza inlay with an engraved monogram, radius ~16
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 1024;
-    const c = cv.getContext('2d');
-    c.fillStyle = '#10131a';
-    c.beginPath(); c.arc(512, 512, 512, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(200,169,106,.5)';
-    c.lineWidth = 3;
-    c.beginPath(); c.arc(512, 512, 486, 0, Math.PI * 2); c.stroke();
-    c.lineWidth = 1;
-    c.beginPath(); c.arc(512, 512, 452, 0, Math.PI * 2); c.stroke();
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = 'rgba(236,235,230,.55)';
-    c.font = '700 300px Manrope, "Segoe UI", system-ui, sans-serif';
-    c.fillText('AS', 512, 470);
-    c.font = '500 44px Inter, system-ui, sans-serif';
-    c.fillStyle = 'rgba(200,169,106,.75)';
-    c.fillText('A M I R H O S S E I N   S A F A E I', 512, 700);
-    const inlayTex = new THREE.CanvasTexture(cv);
-    inlayTex.encoding = THREE.sRGBEncoding;
-    inlayTex.generateMipmaps = false;
-    inlayTex.minFilter = THREE.LinearFilter;
-    inlayTex.magFilter = THREE.LinearFilter;
-    const inlay = new THREE.Mesh(
-      new THREE.CircleGeometry(16, 64),
-      new THREE.MeshBasicMaterial({ map: inlayTex, transparent: true, opacity: 0.9 })
+    // The plaza centre is marked by light, not by an object: a soft warm
+    // radial pool (additive, no real PointLight — the tier light budget is
+    // untouched) over a subtle contact shadow. No text on the floor.
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(17.5, 48),
+      new THREE.MeshBasicMaterial({
+        map: this._radialTexture('rgba(0,0,0,.5)', 'rgba(0,0,0,0)'),
+        transparent: true, opacity: 0.55, depthWrite: false
+      })
     );
-    inlay.rotation.x = -Math.PI / 2;
-    inlay.position.y = 0.025;
-    this.scene.add(inlay);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.024;
+    this.scene.add(shadow);
 
-    // thin accent ring around the inlay
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(15.92, 16.06, 96),
-      new THREE.MeshBasicMaterial({ color: CFG.colors.cyan, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+    const pool = new THREE.Mesh(
+      new THREE.CircleGeometry(16, 64),
+      new THREE.MeshBasicMaterial({
+        map: this._radialTexture('rgba(255,226,184,.20)', 'rgba(255,226,184,0)'),
+        transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false
+      })
     );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.03;
-    this.scene.add(ring);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.026;
+    pool.userData.lightPool = true;
+    this.scene.add(pool);
   },
 
   _skyDome() {
@@ -460,11 +500,36 @@ const World = {
     c.fillRect(0, 0, 4, 512);
     const tex = new THREE.CanvasTexture(cv);
     tex.encoding = THREE.sRGBEncoding;
+    this._texSetup(tex, cv);
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(240, 24, 12),
       new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
     );
     this.scene.add(dome);
+  },
+
+  /* --------------------------------------------------- texture setup
+     One place decides mipmaps/filtering for every CanvasTexture.
+     Rule (the Android black-texture lesson, preserved): mipmaps are only
+     legal when the context is WebGL2 OR the canvas is power-of-two —
+     asking an older mobile GPU to mip an NPOT texture renders it BLACK.
+     Every canvas in this scene is now POT by construction, so mipmaps +
+     trilinear filtering + full anisotropy are the norm; the NPOT branch
+     stays as the safe fallback for any future non-POT canvas. */
+  _texSetup(tex, cv) {
+    const pot = (v) => v > 0 && (v & (v - 1)) === 0;
+    const isPOT = pot(cv.width) && pot(cv.height);
+    const caps = (this.renderer && this.renderer.capabilities) || {};
+    tex.anisotropy = caps.getMaxAnisotropy ? caps.getMaxAnisotropy() : 1;
+    if (caps.isWebGL2 || isPOT) {
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+    } else {
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+    }
+    tex.magFilter = THREE.LinearFilter;
+    return tex;
   },
 
   /* ------------------------------------------------------------- backdrop
@@ -491,6 +556,7 @@ const World = {
     tex.wrapS = THREE.RepeatWrapping;
     tex.repeat.x = 8;
     tex.encoding = THREE.sRGBEncoding;
+    this._texSetup(tex, cv);
     const wall = new THREE.Mesh(
       new THREE.CylinderGeometry(CFG.bounds + 34, CFG.bounds + 34, 30, 96, 1, true),
       new THREE.MeshBasicMaterial({
@@ -503,30 +569,182 @@ const World = {
     this.scene.add(wall);
   },
 
+  /* ---------------------------------------------------------- the hall
+     A large gallery hall around the plaza, all procedural: tall wall
+     panels with champagne inset trim (one repeated POT texture), a
+     coffered ceiling with instanced linear light strips, a regular
+     rhythm of instanced pilasters along the walls, and — on high/ultra —
+     slow volumetric-looking light shafts over the three hero zones.
+     Walls sit at bounds+2, outside every flyTo path (paths clamp to
+     bounds-3) and clear of every card row. Fog does the fade into
+     #0a0c10. Draw calls: 4 walls + 1 ceiling + 1 strip instance +
+     1 column instance + 3 shafts. */
+  _hall() {
+    const B = CFG.bounds + 2;
+    const H = 13;
+    const tier = CFG.tier;
+
+    // wall panels texture: dark panels, champagne inset hairline per panel
+    const wcv = document.createElement('canvas');
+    wcv.width = 1024; wcv.height = 256;
+    const wc = wcv.getContext('2d');
+    wc.fillStyle = '#0b0e13';
+    wc.fillRect(0, 0, 1024, 256);
+    for (let px = 0; px < 1024; px += 128) {
+      wc.strokeStyle = 'rgba(255,255,255,.05)';
+      wc.lineWidth = 2;
+      wc.strokeRect(px + 1, -2, 128, 260);
+      wc.strokeStyle = 'rgba(200,169,106,.15)';
+      wc.lineWidth = 1;
+      wc.strokeRect(px + 10.5, 12.5, 107, 231);
+    }
+    wc.fillStyle = 'rgba(200,169,106,.20)';
+    wc.fillRect(0, 250, 1024, 2);
+    const wallTex = new THREE.CanvasTexture(wcv);
+    wallTex.wrapS = THREE.RepeatWrapping;
+    wallTex.repeat.set(10, 1);
+    wallTex.encoding = THREE.sRGBEncoding;
+    this._texSetup(wallTex, wcv);
+    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.92, metalness: 0.05 });
+    const wallGeo = new THREE.PlaneGeometry(B * 2, H);
+    [[0, -B, 0], [0, B, Math.PI], [-B, 0, Math.PI / 2], [B, 0, -Math.PI / 2]].forEach(([x, z, ry]) => {
+      const w = new THREE.Mesh(wallGeo, wallMat);
+      w.position.set(x, H / 2, z);
+      w.rotation.y = ry;
+      w.userData.hall = 'wall';
+      this.scene.add(w);
+    });
+
+    // coffered ceiling
+    const ccv = document.createElement('canvas');
+    ccv.width = ccv.height = 512;
+    const cc = ccv.getContext('2d');
+    cc.fillStyle = '#090b0f';
+    cc.fillRect(0, 0, 512, 512);
+    for (let gy = 0; gy < 2; gy++) for (let gx = 0; gx < 2; gx++) {
+      cc.strokeStyle = 'rgba(255,255,255,.055)';
+      cc.lineWidth = 3;
+      cc.strokeRect(gx * 256 + 8, gy * 256 + 8, 240, 240);
+      cc.strokeStyle = 'rgba(0,0,0,.5)';
+      cc.lineWidth = 10;
+      cc.strokeRect(gx * 256 + 26, gy * 256 + 26, 204, 204);
+      cc.strokeStyle = 'rgba(200,169,106,.07)';
+      cc.lineWidth = 1;
+      cc.strokeRect(gx * 256 + 34.5, gy * 256 + 34.5, 187, 187);
+    }
+    const ceilTex = new THREE.CanvasTexture(ccv);
+    ceilTex.wrapS = ceilTex.wrapT = THREE.RepeatWrapping;
+    ceilTex.repeat.set(8, 8);
+    ceilTex.encoding = THREE.sRGBEncoding;
+    this._texSetup(ceilTex, ccv);
+    const ceil = new THREE.Mesh(
+      new THREE.PlaneGeometry(B * 2, B * 2),
+      new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.95, metalness: 0.03 })
+    );
+    ceil.rotation.x = Math.PI / 2;
+    ceil.position.y = H;
+    ceil.userData.hall = 'ceiling';
+    this.scene.add(ceil);
+
+    // linear light strips in the ceiling (instanced, emissive-look basic
+    // material — no real lights added, the tier light budget is untouched)
+    const stripCount = tier === 'low' ? 0 : tier === 'mid' ? 4 : 6;
+    if (stripCount) {
+      const strips = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(26, 0.08, 0.5),
+        new THREE.MeshBasicMaterial({ color: 0xffe2b8, fog: false }),
+        stripCount
+      );
+      const m4 = new THREE.Matrix4();
+      const zs = [-40, -24, -8, 8, 24, 40];
+      for (let i = 0; i < stripCount; i++) {
+        m4.makeTranslation(0, H - 0.06, zs[Math.floor(i * zs.length / stripCount)]);
+        strips.setMatrixAt(i, m4);
+      }
+      strips.userData.hall = 'strips';
+      this.scene.add(strips);
+    }
+
+    // pilasters: a regular rhythm along every wall (instanced)
+    const perWall = tier === 'low' ? 4 : tier === 'mid' ? 6 : 8;
+    const cols = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.7, H, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.85, metalness: 0.1 }),
+      perWall * 4
+    );
+    const m4b = new THREE.Matrix4();
+    const inset = B - 1.2;
+    let ci = 0;
+    for (let side = 0; side < 4; side++) {
+      for (let i = 0; i < perWall; i++) {
+        const p = -46 + (92 / Math.max(1, perWall - 1)) * i;
+        let x = 0, z = 0;
+        if (side === 0) { x = p; z = -inset; }
+        else if (side === 1) { x = p; z = inset; }
+        else if (side === 2) { x = -inset; z = p; }
+        else { x = inset; z = p; }
+        m4b.makeTranslation(x, H / 2, z);
+        cols.setMatrixAt(ci++, m4b);
+      }
+    }
+    cols.userData.hall = 'columns';
+    this.scene.add(cols);
+
+    // volumetric-looking light shafts over the hero zones (high/ultra)
+    this._shafts = null;
+    if (tier === 'high' || tier === 'ultra') {
+      const scv = document.createElement('canvas');
+      scv.width = 64; scv.height = 256;
+      const sc = scv.getContext('2d');
+      const sg = sc.createLinearGradient(0, 0, 0, 256);
+      sg.addColorStop(0, 'rgba(255,226,184,.13)');
+      sg.addColorStop(1, 'rgba(255,226,184,0)');
+      sc.fillStyle = sg;
+      sc.fillRect(0, 0, 64, 256);
+      const shaftTex = new THREE.CanvasTexture(scv);
+      shaftTex.encoding = THREE.sRGBEncoding;
+      this._texSetup(shaftTex, scv);
+      const shaftMat = new THREE.MeshBasicMaterial({
+        map: shaftTex, color: 0xffe2b8, transparent: true, opacity: 0.55,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+        side: THREE.DoubleSide, fog: false
+      });
+      const shaftGeo = new THREE.CylinderGeometry(1.3, 5.0, 9.6, 24, 1, true);
+      this._shafts = [];
+      [[0, -40], [-41, -6], [41, -6]].forEach(([x, z]) => {
+        const s = new THREE.Mesh(shaftGeo, shaftMat);
+        s.position.set(x, 5.0, z);
+        s.userData.shaft = true;
+        this.scene.add(s);
+        this._shafts.push(s);
+      });
+    }
+  },
+
   /* -------------------------------------------------------------- nodes */
   _drawLabel(cv, text, colourHex) {
+    const s = cv.width / 640;   // draw scale relative to the old 640x160 canvas
     const c = cv.getContext('2d');
     c.clearRect(0, 0, cv.width, cv.height);
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.shadowColor = colourHex; c.shadowBlur = 8;
+    c.shadowColor = colourHex; c.shadowBlur = 8 * s;
     c.fillStyle = colourHex;
-    c.font = '700 76px Manrope, "Segoe UI", system-ui, sans-serif';
-    c.fillText(text, 320, 84);
+    c.font = '700 ' + Math.round(76 * s) + 'px Manrope, "Segoe UI", system-ui, sans-serif';
+    c.fillText(text, cv.width / 2, 84 * s);
     c.shadowBlur = 0;
   },
 
   _labelTexture(text, colourHex) {
     const cv = document.createElement('canvas');
-    cv.width = 640; cv.height = 160;
+    cv.width = 1024; cv.height = 256;   // POT + 1.6x the old canvas: crisp at plaza distances
     this._drawLabel(cv, text, colourHex);
     const tex = new THREE.CanvasTexture(cv);
     tex.encoding = THREE.sRGBEncoding;
-    /* 640x160 is not power-of-two. Older mobile GPU 3D — i.e. most Android browsers — cannot
-       build mipmaps for a NPOT texture and renders it BLACK if you ask it to.
-       Clamp and use non-mip filtering so the zone labels are visible on a phone. */
-    tex.generateMipmaps = false;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
+    /* POT by construction, so mipmaps are legal on every GPU (the old
+       640x160 NPOT canvas was the Android black-texture risk — see
+       _texSetup). Trilinear filtering + anisotropy keep the word sharp
+       at oblique angles. */
+    this._texSetup(tex, cv);
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     return tex;
   },
@@ -560,6 +778,26 @@ const World = {
       const g = new THREE.Group();
       const hex = '#' + n.colour.toString(16).padStart(6, '0');
 
+      // low platform the zone sits on: a 9cm plinth disc with a champagne
+      // hairline edge. Pure set-dressing — no collision, no step logic
+      // anywhere in this scene, and the camera never reads floor height.
+      const plinth = new THREE.Mesh(
+        new THREE.CylinderGeometry(n.radius + 0.5, n.radius + 0.65, 0.09, 48),
+        new THREE.MeshStandardMaterial({ color: 0x10131a, roughness: 0.9, metalness: 0.08 })
+      );
+      plinth.position.y = 0.045;
+      plinth.userData.plinth = true;
+      g.add(plinth);
+      const plinthEdge = new THREE.Mesh(
+        new THREE.RingGeometry(n.radius + 0.40, n.radius + 0.5, 56),
+        new THREE.MeshBasicMaterial({
+          color: CFG.colors.cyan, transparent: true, opacity: 0.22, side: THREE.DoubleSide
+        })
+      );
+      plinthEdge.rotation.x = -Math.PI / 2;
+      plinthEdge.position.y = 0.092;
+      g.add(plinthEdge);
+
       // flat floor inlay ring — the zone is a place on the ground, not an object
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(n.radius - 0.12, n.radius, 56),
@@ -568,7 +806,7 @@ const World = {
         })
       );
       ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.03;
+      ring.position.y = 0.095;
       g.add(ring);
 
       // small floating label — and NOTHING under it: no post, no base, no
@@ -596,7 +834,7 @@ const World = {
   },
 
   /* ------------------------------------------------------------ waylines
-     Flat hairlines on the floor: one spoke from the medallion edge toward
+     Flat hairlines on the floor: one spoke from the centre light-pool edge toward
      each zone's ring edge, plus the south axis. They read as engraved
      wayfinding, not as objects. Each plane is rotated flat (order YXZ so
      the yaw is applied in the plane's own frame) and verified in tests by
@@ -666,27 +904,41 @@ const World = {
     const baked = (typeof PHOTOS !== 'undefined' && PHOTOS[entry.key]) || null;
     const src = baked || entry.img;
 
-    const cv = makeCard(entry.key, src, target.w, target.h, (canvas, used) => {
+    /* The art is drawn once at 1024 wide (aspect preserved), then composited
+       into a 1024x2048 POT canvas, letterboxed; the texture's repeat/offset
+       crop the bars away so the plane shows exactly the art. POT is what
+       makes mipmaps legal on every GPU — the old 600x800 NPOT canvas was
+       the Android black-texture risk (see _texSetup). makeCard redraws the
+       inner canvas when the photo lands; the callback re-composites. */
+    const TEX_W = 1024, TEX_H = 2048;
+    const innerW = TEX_W;
+    const innerH = Math.round(TEX_W * target.h / target.w);
+    const y0 = Math.floor((TEX_H - innerH) / 2);
+    const cv = document.createElement('canvas');
+    cv.width = TEX_W; cv.height = TEX_H;
+    const composite = (inner) => {
+      const c2 = cv.getContext('2d');
+      c2.clearRect(0, 0, TEX_W, TEX_H);
+      c2.drawImage(inner, 0, y0);
+    };
+    const inner = makeCard(entry.key, src, innerW, innerH, (canvas, used) => {
       // when the photo finishes loading, refresh the texture.
       // `mesh` is assigned a few lines below; the callback is always async, but
       // guard anyway so a synchronous future change can never throw here and
       // take the whole boot down with it.
+      composite(canvas);
       if (typeof mesh !== 'undefined' && mesh.material && mesh.material.map) {
         mesh.material.map.needsUpdate = true;
         mesh._usedPhoto = !!used;
       }
     }, { forTexture: true, decor });
+    composite(inner);
 
     const tex = new THREE.CanvasTexture(cv);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-    /* A 600x900 canvas is not power-of-two. Older mobile GPU 3D (every older Android
-       browser) cannot mip a NPOT texture: it silently renders BLACK unless
-       both filters are non-mip and wrapping is clamped. Desktop hid
-       this, phones did not. */
-    tex.generateMipmaps = false;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
+    tex.repeat.set(1, innerH / TEX_H);
+    tex.offset.set(0, 1 - (y0 + innerH) / TEX_H);
+    this._texSetup(tex, cv);
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
 
     // FrontSide only: with billboarding you never see the back, and this
@@ -716,9 +968,7 @@ const World = {
       c.fillStyle = g;
       c.fillRect(0, 0, 128, 128);
       const tex = new THREE.CanvasTexture(cv);
-      tex.generateMipmaps = false;
-      tex.minFilter = THREE.LinearFilter;
-      tex.magFilter = THREE.LinearFilter;
+      this._texSetup(tex, cv);
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
       this._shadowTex = tex;
     }
@@ -808,7 +1058,7 @@ const World = {
   },
 
   /* ----------------------------------------------------------- composer
-     Bloom only — restrained (strength from the tier, threshold .85) so it
+     Bloom only — restrained (strength from the tier, threshold .9) so it
      lifts highlights and nothing more. On WebGL2 high/ultra the composer
      renders into a 4x multisample target: r128 has no default MSAA path for
      post-processing, and this is what removes the aliasing the raw canvas
@@ -840,7 +1090,7 @@ const World = {
       const scale = CFG.tier === 'low' ? 0.5 : CFG.tier === 'mid' ? 0.7 : 1;
       this.bloomPass = new THREE.UnrealBloomPass(
         new THREE.Vector2(innerWidth * scale, innerHeight * scale),
-        CFG.q.bloom, 0.4, 0.85
+        CFG.q.bloom, 0.4, 0.9
       );
       this.composer.addPass(this.bloomPass);
 
@@ -1334,6 +1584,11 @@ const World = {
   },
 
   _animate(dt, t) {
+    // light shafts: a barely-there rotation so the volume feels alive
+    if (this._shafts) {
+      this._shafts.forEach((s, i) => { s.rotation.y += dt * 0.03 * (i % 2 ? -1 : 1); });
+    }
+
     // dust motes: one slow drift for the whole field, no per-point updates
     if (this.particles) {
       this.particles.rotation.y += dt * 0.004;
@@ -1365,9 +1620,39 @@ const World = {
     });
   },
 
+  /* Dynamic resolution governor: average the frame time over ~60-frame
+     windows. Sustained <45fps steps the pixel ratio down 0.25 (floor 1);
+     sustained >58fps steps it back up toward the tier cap. A 2.5s
+     cooldown after every change plus the wide dead-band between the
+     thresholds keep it from flickering. Applying goes through
+     setPixelRatio + the normal resize path, so the composer and the
+     MSAA target follow. */
+  _govern(dt) {
+    if (!this.renderer || !this._prCap) return;
+    this._govAcc += dt;
+    this._govFrames++;
+    if (this._govCool > 0) this._govCool -= dt;
+    if (this._govFrames < 60) return;
+    const fps = this._govFrames / Math.max(this._govAcc, 1e-4);
+    this._govAcc = 0;
+    this._govFrames = 0;
+    if (this._govCool > 0) return;
+    let next = this._pr;
+    if (fps < 45) next = Math.max(1, this._pr - 0.25);
+    else if (fps > 58) next = Math.min(this._prCap, this._pr + 0.25);
+    if (next !== this._pr) {
+      this._pr = next;
+      this.renderer.setPixelRatio(next);
+      if (this.composer && this.composer.setPixelRatio) this.composer.setPixelRatio(next);
+      this._resize();
+      this._govCool = 2.5;
+    }
+  },
+
   frame() {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.elapsedTime;
+    this._govern(dt);
 
     if (this.flight) this._flightStep(dt);
     else if (this.introFlight) this._introStep(dt);
