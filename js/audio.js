@@ -1,481 +1,344 @@
-/* =========================================================================
-   AUDIO — the soundtrack.
-
-   ░░ WHY THERE IS NO .mp3 IN THIS PROJECT ░░
-   Every track you can download is licensed by someone. "Non-copyright" music
-   is still copyrighted — it is merely licensed permissively, usually with
-   attribution conditions that a portfolio quietly breaks. So the music here is
-   GENERATED, in the browser, by the Web Audio API: a synthwave loop built from
-   oscillators, a noise buffer and a filter. Nobody owns it, there is nothing to
-   credit, it adds ZERO bytes to download, and it cannot 404 on a phone.
-
-   ░░ AUTOPLAY — WHY MUSIC IS "ON" BUT SILENT FOR A MOMENT ░░
-     Chrome on Android, Chrome on desktop and Safari on iOS all refuse to let an
-     AudioContext make sound until the user has interacted with the page. There is
-     no flag, no attribute and no trick that changes this — a <audio autoplay> tag
-     is blocked in exactly the same way. So "background music" cannot mean "sound
-     before the first touch"; the closest honest thing is:
-
-       - the intent defaults to ON (this.on = true)
-       - the FIRST tap / click / keypress anywhere unlocks the context and the
-         loop fades in
-       - that first gesture already exists in this app: on desktop you click to
-         enter the scene, on a phone you touch the joystick or a card
-
-     These unlock listeners run in the CAPTURE phase. They used to be bubble
-     phase, and the mobile joystick and look-pad stopPropagation() on their first
-     touch — so the unlock never fired on Android until the MUSIC button was
-     toggled off and on (the resume() call inside the click finally worked). A
-     short retry loop also re-asserts ctx.resume() for the Androids that drop
-     back to 'suspended' a beat after the first gesture.
-
-     So in practice the music starts as soon as the visitor does anything at all,
-     and the button reads MUSIC ON from the start so it never looks broken.
-     The choice is remembered in localStorage: turn it off once and it stays off.
-
-     ░░ MUSICAL SHAPE ░░
-     COLD cyberpunk — no happy chords, no warm pads. The Andalusian cadence
-     Am - G - F - E (two bars each, 8 bars total, 92 BPM) is the classic
-     neon-noir progression.
-       bass    saw through a low-pass, pulsing 8ths: root on the beat, a sub
-               drop on the offbeat so the groove drives
-       arp     square 16ths through a resonant filter that sweeps with the bar
-       lead    SPARSE SQUARE melody — the Andalusian descent A G F E — echoed
-               through a slapback delay (square reads colder than the old saw)
-       pad     two-detune saws, very slow attack, chord tones, darker low-pass
-       drums   noise-burst hat on 8ths, filtered noise snare on 2 and 4,
-               sine kick on 1 and 3
-     Volume is intentionally modest — background music, not a concert. Master
-     sits at 0.32 and every voice is trimmed below its old level.
-     ========================================================================= */
-
+/* AUDIO — `assets/audio/ambient.mp3`, two decks, equal-power crossfade
+   loop. OFF by default, persisted in localStorage. */
 const Audio2 = {
-  ctx: null,
-  master: null,
-  wet: null,
-  /* Default ON — this is background music, so the intent is "playing" and the
-     browser's gesture requirement is the only thing holding it back. Overridden
-     from localStorage in init() if the visitor turned it off. */
-  on: true,
-  started: false,       // has the graph been built
-  _stateWired: false,   // ctx 'statechange' listener attached (in _start)
+  ctx: null, master: null, sfx: null,
+  on: false, started: false, _failed: false,
   KEY: 'amirhossein.music',
-  timer: null,
-  step: 0,              // 16th-note counter
-  nextTime: 0,
-  noiseBuf: null,
+  SRC: './assets/audio/ambient.mp3', TRACK_VERSION: 1,
+  LEVEL: 0.32, XF: 8, FADE_IN_TC: 1.0, FADE_OUT_TC: 0.4,
   _btn: null,
-
-  BPM: 92,
-  /* Andalusian cadence — Am  G  F  E — the classic neon-noir progression.
-     Semitone offsets from A2 (45). */
-  PROG: [
-    { root: 45, third: 48, fifth: 52 },   // A  minor
-    { root: 43, third: 47, fifth: 50 },   // G  major
-    { root: 41, third: 45, fifth: 48 },   // F  major
-    { root: 40, third: 44, fifth: 47 }    // E  major
-  ],
-  /* 16th-note arpeggio pattern as indices into [root, third, fifth, octave] */
-  ARP: [0, 2, 1, 3, 2, 0, 3, 1, 0, 3, 1, 2, 3, 1, 2, 0],
-
-  hz(midi) { return 440 * Math.pow(2, (midi - 69) / 12); },
-
-  /* ------------------------------------------------------------------ init */
+  _decks: null, _active: 0, _xf: 8, _xfBusy: false, _xfFrom: 0, _xfT0: 0,
+  _direct: false, _poll: null, _suspendTO: null, _xfTO: null, _volInt: null,
+  _armed: false, _stateWired: false, _sfxN: 0, _noiseBuf: null,
+  _fadingOut: false, _unlocking: false, _gestureStart: -1,
+  _live() { return !!(this.on && this.ctx && this.ctx.state === 'running'); },
+  _deck() { return this._decks ? this._decks[this._active] : null; },
+  _unlocked() { const d = this._deck(); return !!(this.ctx && this.ctx.state === 'running' && d && d.playing); },
+  _resume() { this._ctxGo('resume'); },
+  _suspend() { this._ctxGo('suspend'); },
+  _ctxGo(m) { if (!this.ctx) return; const r = this.ctx[m](); if (r && r.catch) r.catch(() => {}); },
+  _pauseAll() { if (this._decks) this._decks.forEach(d => { try { d.el.pause(); } catch (e) {} }); },
   init() {
     this._btn = document.getElementById('musicBtn');
-
-    /* Remember the visitor's choice. Default is ON (background music), but if
-       they turned it off once, respect that on every later visit. */
-    try {
-      const saved = localStorage.getItem(this.KEY);
-      if (saved === 'off') this.on = false;
-      else if (saved === 'on') this.on = true;
-    } catch (e) { /* private mode / disabled storage: keep the default */ }
-
-    /* The AudioContext is built on the FIRST gesture, not now. Creating it
-       earlier just produces a suspended context plus a console warning on some
-       Androids. Because `on` defaults to true, that first gesture — the click
-       to enter the scene, or the first touch of the joystick — starts the loop
-       without the visitor having to find a button.
-
-       Capture phase: some parts of the UI stop propagation of their first
-       pointer/touch events; a bubble-phase listener on window would never see
-       them and the music would stay silent until the button was toggled
-       (the off→on Android bug). Capture sees every event first.
-
-       Only VALID activation events are listened to — touchend, pointerup,
-       click, keydown. The previous design also counted touchstart /
-       pointerdown and spent every listener with { once:true } while setting
-       a sticky `unlocked` flag: on Android a context created on touchstart
-       (e.g. the first grab of the joystick) is routinely born 'suspended',
-       so the flag claimed "unlocked", all listeners were gone, and the
-       music stayed silent until the button was toggled by hand. Now the
-       listeners STAY until the context reports 'running' for real, and
-       every later valid gesture (releasing the joystick is a touchend)
-       re-asserts resume(). */
+    try { this.on = localStorage.getItem(this.KEY) === 'on'; } catch (e) { this.on = false; }
     this._unlockEvents = ['touchend', 'pointerup', 'click', 'keydown'];
     this._unlockHandler = async () => {
-      if (!this.on) return;
-      if (!this.started) this._start();
-      if (this.ctx && this.ctx.state !== 'running') {
-        try { await this.ctx.resume(); } catch (e) { /* not an activation the browser accepts yet — keep listening */ }
-      }
-      if (this.ctx && this.ctx.state === 'running') this._removeUnlock();
-      this._paint();
-    };
-    this._unlockEvents.forEach(ev => {
-      addEventListener(ev, this._unlockHandler, { capture: true, passive: true });
-    });
-
-    if (this._btn) {
-      this._btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.toggle();
-      });
-    }
-
-    /* Never keep playing into a pocket: a backgrounded tab on Android would
-       otherwise carry on burning battery. */
-    document.addEventListener('visibilitychange', () => {
-      if (!this.ctx) return;
-      if (document.hidden) { if (this.ctx.state === 'running') this.ctx.suspend(); }
-      else if (this.on && this.ctx.state !== 'running') {
-        /* Also the way back from iOS 'interrupted' (a call / Siri drops the
-           context out of 'running' without any gesture). */
-        try { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* keep listening */ }
+      if (!this.on || this._failed || this._unlocking) return;
+      this._unlocking = true;
+      try {
+        if (!this.started) { this._start(); this._gestureStart = Date.now(); }
+        if (this._failed) return;
+        this._resumePlayback(this.FADE_IN_TC);
+        if (this.ctx && this.ctx.state !== 'running') {
+          try { await this.ctx.resume(); } catch (e) {}
+          if (this.on && !this._fadingOut && !this._xfBusy) this._fadeIn(this.FADE_IN_TC);
+        }
+        if (this._unlocked()) this._removeUnlock();
         this._paint();
-      }
+      } finally { this._unlocking = false; }
+    };
+    if (this.on) this._armUnlock();
+    if (this._btn) this._btn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (this._gestureStart >= 0 && Date.now() - this._gestureStart < 1000) { this._gestureStart = -1; return; }
+      this.toggle();
     });
-
+    document.addEventListener('visibilitychange', () => this._vis());
+    if ('mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
+      try {
+        const ms = navigator.mediaSession;
+        ms.metadata = new MediaMetadata({ title: 'Ambient', artist: 'Amirhossein Safaei' });
+        const h = (a, want) => ms.setActionHandler(a, () => { if (this.on === want) this.toggle(); });
+        h('play', false); h('pause', true);
+      } catch (e) {}
+    }
     this._paint();
   },
-
-  /* "Unlocked" is not a flag we set — it is the context's real state. */
-  _unlocked() { return !!(this.ctx && this.ctx.state === 'running'); },
-
-  _removeUnlock() {
-    if (!this._unlockEvents || !this._unlockHandler) return;
-    this._unlockEvents.forEach(ev => {
-      removeEventListener(ev, this._unlockHandler, { capture: true, passive: true });
-    });
-    this._unlockEvents = null;
-  },
-
+  _armUnlock() { if (this._armed || !this._unlockEvents) return; this._armed = true; this._unlockEvents.forEach(ev => addEventListener(ev, this._unlockHandler, { capture: true, passive: true })); },
+  _removeUnlock() { if (!this._armed) return; this._armed = false; this._unlockEvents.forEach(ev => removeEventListener(ev, this._unlockHandler, { capture: true, passive: true })); },
   toggle() {
+    if (this._failed) return false;
     this.on = !this.on;
-    try { localStorage.setItem(this.KEY, this.on ? 'on' : 'off'); }
-    catch (e) { /* storage unavailable — the toggle still works for this visit */ }
-
+    try { localStorage.setItem(this.KEY, this.on ? 'on' : 'off'); } catch (e) {}
     if (this.on) {
-      if (!this.started) this._start();
-      else if (this.ctx) this.ctx.resume();
-      if (this.master && this.ctx) {
-        this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-        this.master.gain.setTargetAtTime(0.32, this.ctx.currentTime, 0.6);
-      }
-    } else if (this.master && this.ctx) {
-      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.35);
+      if (!this.started && !this._start()) { this.on = false; this._paint(); return false; }
+      if (this._suspendTO) { clearTimeout(this._suspendTO); this._suspendTO = null; }
+      this._resumePlayback(this.FADE_IN_TC);
+      if (!this._unlocked()) this._armUnlock();
+    } else {
+      this._fadeOut();
+      if (this._suspendTO) clearTimeout(this._suspendTO);
+      this._suspendTO = setTimeout(() => { this._suspendTO = null; if (this.on) return; this._pauseAll(); this._suspend(); this._clearPoll(); }, 1500);
     }
     this._paint();
     return this.on;
   },
-
   _paint() {
     if (!this._btn) return;
-    /* Three states, and the middle one matters: "on but not yet unlocked" is not
-       a failure, it is the browser waiting for a gesture. Saying MUSIC ON there
-       would be a lie, and saying MUSIC would look like it is off. */
-    const label = !this.on ? 'MUSIC OFF'
-      : (this._unlocked() ? 'MUSIC ON' : 'MUSIC ♪');
-    this._btn.textContent = label;
-    this._btn.classList.toggle('on', this.on && this._unlocked());
+    this._btn.classList.toggle('on', this.on);
+    this._btn.classList.toggle('waiting', this.on && !this._unlocked());
     this._btn.setAttribute('aria-pressed', this.on ? 'true' : 'false');
+    this._btn.setAttribute('aria-label', this.on ? 'Sound on' : 'Sound off');
+    if (this._failed) { this._btn.setAttribute('aria-disabled', 'true'); this._btn.title = 'Sound unavailable'; }
+    if ('mediaSession' in navigator) { try { navigator.mediaSession.playbackState = this.on ? 'playing' : 'paused'; } catch (e) {} }
   },
-
-  /* ---------------------------------------------------------------- engine */
   _start() {
+    if (this.started) return true;
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;                       // very old browser: silently skip
-
-    try {
-      if (!this.ctx) this.ctx = new AC({ latencyHint: 'playback' });
-    } catch (e) {
-      return;
-    }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
-
-    // master chain: bus -> soft limiter -> out
-    this.master = this.ctx.createGain();
+    if (!AC) { this._fail(); return false; }
+    try { if (!this.ctx) this.ctx = new AC({ latencyHint: 'playback' }); } catch (e) { this._fail(); return false; }
+    const ctx = this.ctx;
+    this.master = ctx.createGain();
     this.master.gain.value = 0.0001;
-
-    const comp = this.ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
-    comp.ratio.value = 5;
-    comp.attack.value = 0.005;
-    comp.release.value = 0.22;
-
-    this.master.connect(comp);
-    comp.connect(this.ctx.destination);
-
-    /* A cheap plate-ish reverb: one convolver on a generated noise tail. Gives
-       the pads the wet neon-alley sound without shipping an impulse file. */
-    this.wet = this.ctx.createGain();
-    this.wet.gain.value = 0.30;
-    try {
-      const conv = this.ctx.createConvolver();
-      conv.buffer = this._reverbTail(1.9);
-      this.wet.connect(conv);
-      conv.connect(this.master);
-    } catch (e) {
-      this.wet.connect(this.master);        // no convolver: run dry
+    this.master.connect(ctx.destination);
+    this.sfx = ctx.createGain(); this.sfx.connect(ctx.destination);
+    this._direct = (typeof location !== 'undefined' && location.protocol === 'file:');
+    const url = this.SRC + '?v=' + this.TRACK_VERSION;
+    this._decks = [0, 1].map(i => {
+      const el = document.createElement('audio');
+      el.playsInline = true;
+      el.preload = i === 0 ? 'auto' : 'none';
+      const d = { el, gain: null, node: null, playing: false };
+      el.onplaying = () => { d.playing = true; if (this._unlocked()) this._removeUnlock(); this._paint(); };
+      el.onpause = () => { d.playing = false; this._paint(); };
+      el.onerror = () => this._fail();
+      el.onended = () => {
+        if (this.on && !this._xfBusy && this._deck() === d) { el.currentTime = 0; this._play(d); }
+      };
+      el.onloadedmetadata = () => this._calcXf();
+      el.src = url;
+      return d;
+    });
+    if (!this._direct) {
+      try {
+        this._decks.forEach((d, i) => {
+          d.node = ctx.createMediaElementSource(d.el);
+          d.gain = ctx.createGain();
+          d.gain.gain.value = i === 0 ? 1 : 0;
+          d.node.connect(d.gain); d.gain.connect(this.master);
+        });
+      } catch (e) {
+        this._direct = true;
+        this._decks.forEach(d => { d.node = null; d.gain = null; });
+      }
     }
-
-    this.noiseBuf = this._noise(1.2);
-
-    /* Slapback echo for the lead — the neon-alley delay tail. Dotted 8th at
-       the current tempo so the repeats lock into the groove. */
-    this.echo = this.ctx.createDelay(1);
-    this.echo.delayTime.value = 60 / this.BPM * 0.75;
-    const echoFb = this.ctx.createGain(); echoFb.gain.value = 0.30;
-    const echoWet = this.ctx.createGain(); echoWet.gain.value = 0.34;
-    this.echo.connect(echoFb); echoFb.connect(this.echo);
-    this.echo.connect(echoWet); echoWet.connect(this.master);
-
-    this.step = 0;
-    this.nextTime = this.ctx.currentTime + 0.08;
-    /* setInterval + look-ahead scheduling, NOT one timer per note: timers are
-       throttled hard on mobile, so notes must be queued into the audio clock
-       well before they sound or the groove stutters. */
-    this.timer = setInterval(() => this._pump(), 40);
+    if (this._direct) this._decks.forEach(d => { d.el.volume = 0; });
     this.started = true;
-
-    /* Paint from the real state from now on, and retire the activation
-       listeners the moment we are truly running (checked here on every
-       statechange, not just inside the gesture handler). */
-    if (this.ctx && !this._stateWired) {
+    if (!this._stateWired) {
       this._stateWired = true;
-      this.ctx.addEventListener('statechange', () => {
-        if (this.ctx.state === 'running') this._removeUnlock();
+      ctx.addEventListener('statechange', () => {
+        if (this._unlocked()) this._removeUnlock(); else if (this.on) this._armUnlock();
+        if (ctx.state === 'running' && this.on && !this._fadingOut && !this._xfBusy && this.started) this._fadeIn(this.FADE_IN_TC);
         this._paint();
       });
     }
-
-    this.master.gain.setTargetAtTime(0.32, this.ctx.currentTime, 0.8);
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      const b = this._decks[1].el;
+      try { const p = b.play(); if (p && p.catch) p.catch(() => {}); b.pause(); } catch (e) {}
+    }
+    return true;
   },
-
-  stop() {
-    if (this.timer) { clearInterval(this.timer); this.timer = null; }
-    this.started = false;
+  _resumePlayback(tc) {
+    this._resume();
+    if (this._xfBusy) this._snapXf();
+    const d = this._deck();
+    if (d && d.el.paused) this._play(d);
+    this._fadeIn(tc); this._startPoll();
   },
-
-  _noise(sec) {
-    const n = Math.floor(this.ctx.sampleRate * sec);
-    const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    return buf;
+  _calcXf() { const d = this._deck(), dur = d && d.el.duration; if (dur && isFinite(dur)) this._xf = dur < 3 * this.XF ? dur / 4 : this.XF; },
+  _play(d) { const p = d.el.play(); if (p && p.catch) p.catch(err => this._playError(err)); },
+  _playError(err) {
+    if (err && err.name === 'NotAllowedError') { this._armUnlock(); this._paint(); }
+    else this._fail();
   },
-
-  _reverbTail(sec) {
-    const n = Math.floor(this.ctx.sampleRate * sec);
-    const buf = this.ctx.createBuffer(2, n, this.ctx.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const d = buf.getChannelData(c);
-      for (let i = 0; i < n; i++) {
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6);
+  _fail() {
+    if (this._failed) return;
+    this._failed = true; this.on = false;
+    console.warn('[audio]');
+    this._clearPoll(); this._pauseAll(); this._paint();
+  },
+  _fadeIn(tc) { this._fadeTo(this.LEVEL, tc || this.FADE_IN_TC, true); },
+  _fadeOut() { this._fadeTo(0.0001, this.FADE_OUT_TC, false); },
+  _fadeTo(v, tc, isIn) {
+    this._fadingOut = !isIn;
+    if (!this.ctx) return;
+    if (this._direct) { const tg = [0, 0]; if (isIn) tg[this._active] = this.LEVEL; this._volTo(tg[0], tg[1], tc); }
+    else if (this.master) {
+      const t = this.ctx.currentTime, p = this.master.gain;
+      p.cancelScheduledValues(t);
+      p.setValueAtTime(p.value, t);
+      p.setTargetAtTime(v, t, tc);
+    }
+  },
+  _volTo(t0, t1, tc) {
+    this._clearVol();
+    if (!this._decks) return;
+    const decks = this._decks, k = 1 - Math.exp(-0.05 / (tc || this.FADE_IN_TC));
+    this._volInt = setInterval(() => {
+      let done = true;
+      [t0, t1].forEach((target, i) => {
+        const d = decks[i], v = d.el.volume + (target - d.el.volume) * k;
+        if (Math.abs(target - v) > 0.004) done = false;
+        d.el.volume = Math.max(0, Math.min(1, v));
+      });
+      if (done) { decks[0].el.volume = t0; decks[1].el.volume = t1; this._clearVol(); }
+    }, 50);
+  },
+  _clearVol() { if (this._volInt) { clearInterval(this._volInt); this._volInt = null; } },
+  _startPoll() {
+    if (this._poll) return;
+    this._poll = setInterval(() => {
+      if (!this.on || this._failed || document.hidden || this._xfBusy) return;
+      const d = this._deck();
+      if (!d) return;
+      const dur = d.el.duration;
+      if (!dur || !isFinite(dur)) return;
+      this._calcXf();
+      if (dur - d.el.currentTime <= this._xf + 0.25) this._beginXf();
+    }, 500);
+  },
+  _clearPoll() { if (this._poll) { clearInterval(this._poll); this._poll = null; } },
+  _beginXf() {
+    const from = this._deck(), to = this._decks[1 - this._active];
+    this._xfBusy = true;
+    this._xfFrom = this._active;
+    to.el.currentTime = 0;
+    const begin = () => {
+      if (!this._xfBusy) return;
+      this._xfT0 = this._direct ? Date.now() / 1000 : this.ctx.currentTime;
+      if (this._direct) {
+        this._clearVol();
+        this._volInt = setInterval(() => {
+          const u = Math.min(1, (Date.now() / 1000 - this._xfT0) / this._xf);
+          from.el.volume = this.LEVEL * Math.cos(u * Math.PI / 2);
+          to.el.volume = this.LEVEL * Math.sin(u * Math.PI / 2);
+          if (u >= 1) this._clearVol();
+        }, 50);
+      } else {
+        const n = 64, out = new Float32Array(n), inc = new Float32Array(n);
+        for (let i = 0; i < n; i++) { const u = i / (n - 1); out[i] = Math.cos(u * Math.PI / 2); inc[i] = Math.sin(u * Math.PI / 2); }
+        const t = this.ctx.currentTime;
+        [from, to].forEach(d => d.gain.gain.cancelScheduledValues(t));
+        from.gain.gain.setValueCurveAtTime(out, t, this._xf);
+        to.gain.gain.setValueCurveAtTime(inc, t, this._xf);
       }
+      if (this._xfTO) clearTimeout(this._xfTO);
+      this._xfTO = setTimeout(() => this._finishXf(), this._xf * 1000);
+    };
+    const p = to.el.play();
+    if (p && p.then) p.then(begin, () => { this._xfBusy = false; });
+    else begin();
+  },
+  _settle(idx) {
+    const keep = this._decks[idx], drop = this._decks[1 - idx];
+    try { drop.el.pause(); drop.el.currentTime = 0; } catch (e) {}
+    if (this._direct) { keep.el.volume = this.LEVEL; drop.el.volume = 0; }
+    else if (this.ctx) {
+      const t = this.ctx.currentTime;
+      keep.gain.gain.cancelScheduledValues(t); keep.gain.gain.setValueAtTime(1, t);
+      drop.gain.gain.cancelScheduledValues(t); drop.gain.gain.setValueAtTime(0, t);
     }
-    return buf;
+    this._active = idx;
   },
-
-  /* look-ahead scheduler: queue every 16th that falls inside the next 120ms */
-  _pump() {
-    if (!this.ctx || this.ctx.state !== 'running') return;
-    const spb = 60 / this.BPM;
-    const s16 = spb / 4;
-    while (this.nextTime < this.ctx.currentTime + 0.12) {
-      this._schedule(this.step, this.nextTime, s16);
-      this.step = (this.step + 1) % 128;      // 8 bars of 16ths
-      this.nextTime += s16;
+  _finishXf() {
+    if (this._xfTO) { clearTimeout(this._xfTO); this._xfTO = null; }
+    this._clearVol();
+    if (!this._decks) { this._xfBusy = false; return; }
+    this._settle(1 - this._xfFrom);
+    this._xfBusy = false;
+    this._paint();
+  },
+  _snapXf() {
+    if (!this._xfBusy || !this._decks) return;
+    const now = this._direct ? Date.now() / 1000 : (this.ctx ? this.ctx.currentTime : 0);
+    const u = Math.min(1, Math.max(0, (now - this._xfT0) / (this._xf || 1)));
+    if (u >= 0.5) { this._finishXf(); return; }
+    if (this._xfTO) { clearTimeout(this._xfTO); this._xfTO = null; }
+    this._clearVol();
+    this._settle(this._xfFrom);
+    this._xfBusy = false;
+    this._paint();
+  },
+  _vis() {
+    if (!this.ctx) return;
+    if (document.hidden) {
+      this._pauseAll();
+      if (this.ctx.state === 'running') this._suspend();
+      this._clearPoll();
+    } else if (this.on && this.started && !this._failed) {
+      this._resumePlayback(0.5);
     }
+    this._paint();
   },
-
-  _schedule(step, t, s16) {
-    const bar = Math.floor(step / 16) % 8;
-    const chord = this.PROG[Math.floor(bar / 2) % 4];
-    const inBar = step % 16;
-    const secondHalf = bar >= 4;             // lifts the arp an octave
-
-    /* ── drums ─────────────────────────────────────────────────────────── */
-    if (inBar % 8 === 0) this._kick(t);
-    if (inBar === 4 || inBar === 12) this._snare(t);
-    if (inBar % 2 === 0) this._hat(t, inBar % 4 === 0 ? 0.10 : 0.055);
-
-    /* ── bass: pulsing eighths — root on the beat, sub drop offbeat ───── */
-    if (inBar % 2 === 0) {
-      const onBeat = inBar % 4 === 0;
-      const note = onBeat ? chord.root - 12 : chord.root - 24;
-      this._bass(t, this.hz(note), s16 * (onBeat ? 3.2 : 1.8));
-    }
-
-    /* ── arpeggio: 16ths ──────────────────────────────────────────────── */
-    const deg = this.ARP[inBar];
-    const tones = [chord.root, chord.third, chord.fifth, chord.root + 12];
-    const midi = tones[deg] + 12 + (secondHalf ? 12 : 0);
-    // filter sweep follows position in the 8-bar phrase
-    const sweep = 900 + Math.sin((step / 128) * Math.PI * 2) * 700;
-    this._arp(t, this.hz(midi), s16 * 0.9, sweep);
-
-    /* ── lead: one note per chord change — the Andalusian descent A G F E
-       across the four 2-bar sections, sent through the slapback echo ─── */
-    if (inBar === 0 && bar % 2 === 0) {
-      this._lead(t, this.hz(chord.root + 24), s16 * 7);
-    }
-
-    /* ── pad: one long chord per 2-bar section ────────────────────────── */
-    if (inBar === 0 && bar % 2 === 0) {
-      this._pad(t, chord, s16 * 32);
-    }
+  stop() {
+    this._clearPoll();
+    this._clearVol();
+    if (this._suspendTO) { clearTimeout(this._suspendTO); this._suspendTO = null; }
+    if (this._xfTO) { clearTimeout(this._xfTO); this._xfTO = null; }
+    if (this._decks) this._decks.forEach(d => {
+      try {
+        d.el.pause();
+        d.el.onplaying = d.el.onpause = d.el.onerror = d.el.onended = d.el.onloadedmetadata = null;
+        d.el.src = ''; d.el.load();
+      } catch (e) {}
+      [d.node, d.gain].forEach(n => { if (n) { try { n.disconnect(); } catch (e) {} } });
+    });
+    this._decks = null;
+    [this.master, this.sfx].forEach(n => { if (n) { try { n.disconnect(); } catch (e) {} } });
+    this.master = this.sfx = null;
+    this._xfBusy = false;
+    this.started = false;
+    this.on = false;
+    this._paint();
   },
-
-  /* ------------------------------------------------------------- voices */
-  _bass(t, f, dur) {
-    const o = this.ctx.createOscillator();
-    const o2 = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    const lp = this.ctx.createBiquadFilter();
-    o.type = 'sawtooth'; o2.type = 'sawtooth';
-    o.frequency.value = f;
-    o2.frequency.value = f * 1.002;          // tighter detune = colder, less chorus
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(180, t);
-    lp.frequency.linearRampToValueAtTime(440, t + 0.06);
-    lp.frequency.linearRampToValueAtTime(160, t + dur);
-    lp.Q.value = 7;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.24, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.master);
-    o.start(t); o2.start(t);
-    o.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
+  _voice(build) {
+    if (!this._live() || this._sfxN >= 2 || !this.sfx) return;
+    const ctx = this.ctx, t = ctx.currentTime, g = ctx.createGain();
+    const src = build(ctx, t, g);
+    if (!src) return;
+    g.connect(this.sfx);
+    this._sfxN++;
+    src.onended = () => { this._sfxN--; try { g.disconnect(); } catch (e) {} };
   },
-
-  _arp(t, f, dur, cut) {
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    const bp = this.ctx.createBiquadFilter();
-    o.type = 'square';
-    o.frequency.value = f;
-    bp.type = 'lowpass';
-    bp.frequency.setValueAtTime(cut, t);
-    bp.Q.value = 9;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.070, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(bp); bp.connect(g);
-    g.connect(this.master);
-    g.connect(this.wet);
-    o.start(t); o.stop(t + dur + 0.02);
-  },
-
-  /* Sparse saw lead with a slapback echo — the neon-alley voice. */
-  _lead(t, f, dur) {
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    const lp = this.ctx.createBiquadFilter();
-    o.type = 'square';                   // square = colder, 8-bit cyber lead
-    o.frequency.value = f;
-    lp.type = 'lowpass';
-    lp.frequency.value = 3000;
-    lp.Q.value = 3;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.060, t + 0.02);
-    g.gain.setValueAtTime(0.060, t + dur * 0.6);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(lp); lp.connect(g);
-    g.connect(this.master);
-    g.connect(this.wet);
-    if (this.echo) g.connect(this.echo);
-    o.start(t); o.stop(t + dur + 0.12);
-  },
-
-  _pad(t, chord, dur) {
-    [chord.root, chord.third, chord.fifth, chord.root + 12].forEach((m, i) => {
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.value = this.hz(m) * (i % 2 ? 1.002 : 0.998);  // tighter detune
-      const lp = this.ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 1100;                              // darker, colder bed
+  blip(up) {
+    this._voice((ctx, t, g) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(up ? 520 : 640, t);
+      o.frequency.exponentialRampToValueAtTime(up ? 640 : 520, t + 0.09);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.020, t + dur * 0.35);   // slow swell
-      g.gain.linearRampToValueAtTime(0.0001, t + dur);
-      o.connect(lp); lp.connect(g);
-      g.connect(this.master);
-      g.connect(this.wet);
-      o.start(t); o.stop(t + dur + 0.05);
+      g.gain.linearRampToValueAtTime(0.018, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      o.connect(g);
+      o.start(t); o.stop(t + 0.11);
+      return o;
     });
   },
-
-  _kick(t) {
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(128, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.13);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.34, t + 0.005);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.20);
-    o.connect(g); g.connect(this.master);
-    o.start(t); o.stop(t + 0.22);
+  whoosh(dur) {
+    this._voice((ctx, t, g) => {
+      if (!this._noiseBuf) {
+        const n = ctx.sampleRate;
+        this._noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+        const ch = this._noiseBuf.getChannelData(0);
+        let s = 22222;
+        for (let i = 0; i < n; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; ch[i] = s / 0x40000000 - 1; }
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = this._noiseBuf; src.loop = true;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.Q.value = 0.6;
+      bp.frequency.setValueAtTime(280, t);
+      bp.frequency.exponentialRampToValueAtTime(900, t + dur * 0.45);
+      bp.frequency.exponentialRampToValueAtTime(320, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.008, t + dur * 0.4);
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      src.connect(bp); bp.connect(g);
+      src.start(t); src.stop(t + dur + 0.05);
+      return src;
+    });
   },
-
-  _snare(t) {
-    const s = this.ctx.createBufferSource();
-    s.buffer = this.noiseBuf;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass'; bp.frequency.value = 1750; bp.Q.value = 0.8;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.14, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-    s.connect(bp); bp.connect(g);
-    g.connect(this.master);
-    g.connect(this.wet);
-    s.start(t); s.stop(t + 0.18);
-  },
-
-  _hat(t, level) {
-    const s = this.ctx.createBufferSource();
-    s.buffer = this.noiseBuf;
-    s.playbackRate.value = 1.7;
-    const hp = this.ctx.createBiquadFilter();
-    hp.type = 'highpass'; hp.frequency.value = 7800;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(level, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-    s.connect(hp); hp.connect(g); g.connect(this.master);
-    s.start(t); s.stop(t + 0.06);
-  },
-
-  /* A short rising blip for the card zoom, so the UI has a voice too. */
-  blip(up) {
-    if (!this.ctx || !this.on || this.ctx.state !== 'running') return;
-    const t = this.ctx.currentTime;
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(up ? 420 : 900, t);
-    o.frequency.exponentialRampToValueAtTime(up ? 1250 : 300, t + 0.13);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.11, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
-    o.connect(g); g.connect(this.master); g.connect(this.wet);
-    o.start(t); o.stop(t + 0.19);
-  }
+  setZone(id) { this.zone = id; }
 };
-
 window.Audio2 = Audio2;

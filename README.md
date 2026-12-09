@@ -1,120 +1,116 @@
-# amirhossein-portfolio-pro
+# Amirhossein Safaei — Portfolio (Formal Edition)
 
-**Professional Edition — Interactive 3D Cyberpunk Portfolio**
+The professional portfolio of **Amirhossein Safaei** — Video Editor · Motion
+Designer · Digital Creator — presented as a walkable, real-time 3D scene.
 
-A walkable, real-time 3D portfolio plaza for **Amirhossein Safaei** — video editor,
-motion designer and digital creator. Hand-written vanilla JavaScript with a
-**zero-build, zero-dependency** architecture: no framework, no bundler, no CDN
-runtime dependencies. Open `index.html` and it runs.
+Five sections: **About · Skills · Projects · Experience · Contact**.
+Featured work: **Harmonia** (music player for Linux, Windows and Android) and
+this **3D Portfolio** itself.
 
-> This is the strictly professional edition of the portfolio: profile, core
-> skills, featured projects, experience and direct contact only.
+Zero build step. Plain vanilla JavaScript + WebGL (Three.js r128, vendored in
+`vendor/`). No bundler, no framework, no CDN runtime dependencies, no external
+font requests.
 
-## The plaza
+## Design system
 
-Five glowing pillar zones, warp keys **1–5** and a matching top nav:
+- **Palette** — near-black surfaces (`#0a0c10` / `#10131a`), hairline borders
+  (`rgba(255,255,255,.10)`), one restrained accent (`#c8a96a`). Per-card brand
+  colours appear only as a 1px frame with a capped glow.
+- **Type** — self-hosted, `font-display: swap`:
+  - *Manrope* 600/700 — headings
+  - *Inter* 400/500 — body
+  - *JetBrains Mono* 400 — metadata (visible with `?debug=1`)
+  - Files: `assets/fonts/{manrope-600,manrope-700,inter-400,inter-500,jetbrains-mono-400}.woff2`
+    (latin subsets, OFL licensed, via Fontsource). Declared in `css/style.css`.
+- Native cursor, no overlay effects on the UI layer; the lightbox is a smooth
+  FLIP zoom with a `prefers-reduced-motion` path. Post-processing can be
+  reduced from the help overlay ("Reduce effects", shortcut `B`).
 
-| Key | Zone | Contents |
-|-----|------|----------|
-| 1 | **ABOUT** | Professional profile, bio and skill matrix |
-| 2 | **SKILLS** | Gallery ring of 4 skill cards — Premiere Pro, Photoshop, After Effects, Motion Design (2×2 in the panel) |
-| 3 | **PROJECTS** | Gallery ring of 2 featured project cards — Harmonia and the 3D Portfolio — plus the full project list |
-| 4 | **EXPERIENCE** | Track record, credentials and focus areas |
-| 5 | **CONTACT** | GitHub and email — **AmirhosseinSafaeiOG@gmail.com** |
+## Run it
 
-Every gallery card carries a real photograph (`assets/cards/`), baked into
-`js/photos.js` as a data URI so it displays identically in the 2D panels, on
-the 3D stands and in the full-screen lightbox — with procedurally drawn
-Canvas2D artwork (`js/posters.js`) as a graceful fallback.
+Serve the folder over HTTP (the scripts are classic scripts, not modules,
+but HTTP is the supported path — among other things the soundtrack uses
+its Web Audio graph there, while `file://` falls back to direct playback):
+
+    python -m http.server 8080
+    # → http://localhost:8080/
+
+## Deploy
+
+The same build runs at a domain root **and** under any subpath: every local
+reference is `./`-relative and `.nojekyll` is included.
+
+- **User site (root):** push this tree to a repo named `<username>.github.io`
+  and enable Pages (branch `main`, folder `/ (root)`).
+- **Project site (subpath):** enable Pages on any repo — no changes needed.
+
+## Layout
+
+The scene is an axial gallery on a 120-unit plaza (bounds ±60, spawn at
+`(0, 36)` facing north). Zone centres, in navigation order:
+
+| # | Section | Centre (x, z) | Notes |
+|---|---|---|---|
+| 1 | About | (0, −40) | North axis, facing the spawn |
+| 2 | Skills | (−36, −6) | Card row along x = −46 (z −18, −10, −2, 6) |
+| 3 | Projects | (36, −6) | Card row along x = 46 (z −10.5, −1.5) |
+| 4 | Experience | (−26, 28) | South-west |
+| 5 | Contact | (26, 28) | South-east |
+
+Floating labels mark each zone (nothing is built underneath them);
+champagne hairlines on the floor connect the central medallion to every
+zone. The minimap mirrors the same layout.
+
+## URL flags
+
+- `?debug=1` — show the minimap read-out (coordinates / fps / tier).
+- `?fx=low|mid|high|ultra` — force a quality tier (default: auto-detected).
+- `?mobile=1` — force the mobile controls on a desktop browser.
+- `?intro=0` — skip the opening camera glide.
 
 ## Controls
 
-- **Desktop:** WASD + mouse (pointer lock), Shift to sprint, **1–5** warp, **H** / **?** help, **B** effects, **M** music, Esc release
-- **Mobile:** virtual joystick + drag-to-look, RUN toggle, tap cards to zoom
-- **Quality tiers:** automatic GPU probing, override with `?fx=low` · `?fx=mid` · `?fx=high` · `?fx=ultra`
+- **Desktop:** WASD / arrows to move, mouse (click to lock) to look,
+  `1–5` fly to a section, `M` sound, `B` reduce effects, `H` help, `Esc` close.
+- **Phone:** left joystick to move (RUN = sprint), drag to look,
+  double-tap a section to open/close its panel, tap a card for the
+  full-size view.
+- Walk into a section and its panel opens; panels can also be opened from the
+  top navigation. Add `?debug=1` to the URL to show the minimap read-out
+  (coordinates / fps / quality tier).
 
-## Tech
+## Audio
 
-- A vendored 3D engine (r128) in `vendor/` — no CDN — with post-processing passes (bloom / film / RGB shift)
-- Web Audio API synth soundtrack and UI blips (`js/audio.js`) — no audio files
-- Boot guard with a readable error card instead of a silent black screen
-- All photos baked into `js/photos.js` as data URIs, because the 3D engine refuses textures loaded from `file://` images
+The background soundtrack is a single real track, `assets/audio/ambient.mp3`
+(MP3, stereo, ≈60 seconds, **≤3.5MB budget**): a quiet, narrow-dynamics
+ambient piece with no beat and no build, produced to about −22 LUFS. It is **off by
+default** and lazy-loaded — nothing is fetched until the visitor turns
+sound on with the speaker button (or `M`); the choice persists in
+localStorage.
 
-## Deployment — root domain or any subpath
+Playback loops seamlessly with a **dual-deck equal-power crossfade**: two
+media elements alternate, and the next pass fades in over the last `XF`
+seconds (8s by default; if a replacement track is shorter than `3 × XF`,
+the crossfade clamps automatically to `duration / 4`). Over HTTP(S) the
+decks run through a Web Audio graph (per-deck gains into a master gain);
+on `file://` the player detects the protocol and plays directly with
+stepped volume fades instead.
 
-Every local reference in this project is a **relative path** (`./css/…`, `./js/…`,
-`./vendor/…`, `assets/…`). There are no root-relative (`/…`) references and no
-hardcoded subpath anywhere, so the *identical* tree works:
+To replace the track: drop the new file at `assets/audio/ambient.mp3`
+(same budget and loudness character), then bump `TRACK_VERSION` in
+`js/audio.js` so returning visitors fetch the new file instead of a
+cached copy. Working level and crossfade length are the `LEVEL` and `XF`
+constants next to it. Track metadata lives in `assets/audio/README.md`.
 
-- at a domain root — e.g. a GitHub Pages **user site** repo named exactly
-  `<username>.github.io`, served at `https://<username>.github.io/`
-- at any project subpath — e.g. `https://<username>.github.io/amirhossein-portfolio-pro/`
-- from a plain static folder or `file://`
+## Photos
 
-### GitHub Pages (root domain)
-
-1. Create a repository named exactly `premedo.github.io` **under the `Premedo`
-   account** (a user site only serves from the account that owns it, and the
-   repo name must match the username, lower-case).
-2. Push this tree to its `main` branch.
-3. In the repo: **Settings → Pages → Build and deployment → Deploy from a branch →
-   `main` / `/ (root)`**.
-4. Wait for the Pages build, then hard-refresh `https://premedo.github.io/`.
-
-A `.nojekyll` file is included so Pages serves the tree exactly as committed
-(no Jekyll processing of `vendor/` or asset folders).
-
-### Local run
-
-```bash
-python -m http.server 8080
-# → http://localhost:8080/
-```
-
-## Card photos — how `js/photos.js` is generated
-
-`js/photos.js` is a **generated file** (`window.PHOTOS`): every card photo as a
-base64 data URI, so the 3D stands can use the pictures as textures both from
-`file://` and from a server (a texture loaded from a `file://` image file is
-refused by the 3D engine; a data URI is accepted in both worlds). There is no
-npm script for it — the bake is a short Python/Pillow procedure:
-
-1. Sources: the originals in `assets/cards/` (`premiere-pro.jpg`,
-   `photoshop.jpg`, `after-effects.jpg`, `motion-design.jpg`, `harmonia.jpg`,
-   `3d-portfolio.jpg`) and `assets/profile.jpg`.
-2. Each card image is centre-cropped/resized to **600×800** (3:4) and encoded
-   as JPEG, quality 82, `optimize=True`; the profile picture is baked at
-   500×500.
-3. The data URIs are written into `js/photos.js` keyed by card key
-   (`premiere`, `photoshop`, `afterfx`, `motion`, `harmonia`, `portfolio3d`,
-   `profile`).
-
-To rebake after replacing a photo, rerun that procedure and commit the
-regenerated `js/photos.js` together with the new file in `assets/cards/`.
-
-## Structure
-
-```
-index.html        page shell, boot guard, HUD, help overlay, lightbox
-css/style.css     all styling (hand-written, neon cyberpunk theme)
-js/data.js        ALL content: profile, skills, cards, projects, experience, zones
-js/posters.js     procedural Canvas2D fallback card art + photo loader
-js/photos.js      all photos baked as data URIs (what panels/stands/lightbox display)
-js/world.js       the 3D scene: plaza, pillars, gallery rings, movement
-js/ui.js          HUD, panels, minimap, mobile controls
-js/lightbox.js    card zoom (FLIP-animated)
-js/audio.js       Web Audio synth
-js/main.js        boot, input, warp keys
-vendor/           the 3D engine (r128) + post-processing passes, vendored, no CDN
-assets/           profile.jpg + cards/*.jpg — the source photo files
-```
+Card and profile photos live in `assets/` and are also baked into
+`js/photos.js` as data URIs (what the 3D stands, panels and lightbox actually
+display, since the engine refuses `file://` textures). To change a photo:
+replace the file in `assets/`, re-bake it at the documented size (profile
+500×500, cards 600×800) and update its entry in `js/photos.js`.
 
 ## Contact
 
-- GitHub: [Amirhossein41148](https://github.com/Amirhossein41148)
-- Email: **AmirhosseinSafaeiOG@gmail.com**
-
-## License
-
-MIT for the code. The photographs in `assets/` are personal and are not
-covered by the code license.
+**AmirhosseinSafaeiOG@gmail.com** · GitHub:
+[Amirhossein41148](https://github.com/Amirhossein41148)

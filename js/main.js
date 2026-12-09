@@ -12,7 +12,7 @@
     // route through the boot guard so the report carries the full diagnostics
     if (window.__bootFail) { window.__bootFail(msg, detail); return; }
     const l = document.getElementById('loadStat');
-    if (l) { l.textContent = msg; l.style.color = '#ff5c7a'; }
+    if (l) { l.textContent = msg; l.style.color = '#d97a7a'; }
     console.error('[boot]', msg, detail || '');
   }
 
@@ -23,7 +23,7 @@
   }
 
   /* Zone labels (world.js) and card art (posters.js) are painted to canvas
-     with Orbitron/Rajdhani. Painted before the webfont arrives, that text is
+     with Manrope/Inter. Painted before the webfont arrives, that text is
      baked in the fallback font for the life of the page — so give the fonts
      a bounded chance to land BEFORE anything is drawn. Never longer than
      2.5s, and a font failure must never block boot. Labels additionally
@@ -31,8 +31,8 @@
   try {
     await Promise.race([
       Promise.all([
-        document.fonts.load('700 76px Orbitron'),
-        document.fonts.load('500 20px Rajdhani')
+        document.fonts.load('700 76px Manrope'),
+        document.fonts.load('500 20px Inter')
       ]),
       new Promise(r => setTimeout(r, 2500))
     ]);
@@ -52,13 +52,9 @@
   }
 
   const steps = [
-    ['Compiling shaders…', 12],
-    ['Building city grid…', 28],
-    ['Raising towers…', 44],
-    ['Painting cards…', 60],
-    ['Wiring neon…', 76],
-    ['Calibrating controls…', 92],
-    ['Ready.', 100]
+    ['Loading scene', 30],
+    ['Preparing cards', 65],
+    ['Ready', 100]
   ];
 
   let stepI = 0;
@@ -115,6 +111,15 @@
       if (!World.locked && canvas.requestPointerLock) canvas.requestPointerLock();
     };
 
+    /* A press or a scroll on the canvas is the mouse saying "I drive now":
+       it cancels any cinematic flight before the click logic runs. */
+    canvas.addEventListener('mousedown', () => {
+      if (World.flight || World.introFlight) World.cancelFlight('input');
+    });
+    canvas.addEventListener('wheel', () => {
+      if (World.flight || World.introFlight) World.cancelFlight('input');
+    }, { passive: true });
+
     canvas.addEventListener('click', (e) => {
       if (Lightbox.isOpen()) return;
       // While the pointer is locked the cursor is centred, so a click cannot be
@@ -158,9 +163,18 @@
 
     World.keys[e.code] = true;
 
+    /* Real movement input cancels a cinematic flight on the spot — the
+       camera stays exactly where it is and the keys take over. Nav keys
+       are not in this set: they retarget instead (handled below). */
+    if ((World.flight || World.introFlight) &&
+        ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+         'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
+      World.cancelFlight('input');
+    }
+
     if (e.code in NAV_KEYS) {
       const node = DATA.nodes[NAV_KEYS[e.code]];
-      if (node) { World.teleportTo(node.id); UI.openPanel(node.id); }
+      if (node) World.flyTo(node.id);   // the flight opens the panel on approach
       e.preventDefault();
     }
 
@@ -169,6 +183,11 @@
        First Esc: release the mouse, keep the panel open so you can read/scroll.
        Second Esc: close the panel. */
     if (e.code === 'Escape') {
+      if (World.flight || World.introFlight) {
+        World.cancelFlight('input');
+        e.preventDefault();
+        return;
+      }
       const help = document.getElementById('help');
       if (help.classList.contains('open')) {
         help.classList.remove('open');
@@ -182,9 +201,7 @@
 
     if (e.code === 'KeyB') {
       const on = World.toggleBloom();
-      const b = document.getElementById('bloomBtn');
-      b.textContent = on ? 'FX ON' : 'FX OFF';
-      b.classList.toggle('off', !on);
+      if (window.UI && UI.syncFx) UI.syncFx(on);
     }
 
     if (e.code === 'KeyH' || e.code === 'Slash') {
@@ -217,7 +234,11 @@
       firstFrame = false;
       // tells the boot watchdog the scene really drew
       window.__FIRST_FRAME = true;
-      setTimeout(() => { UI.setProgress(100, 'Ready.'); UI.hideLoader(); }, 1200);
+      setTimeout(() => {
+        UI.setProgress(100, 'Ready.');
+        UI.hideLoader();
+        setTimeout(() => { if (World.ready) World.intro(); }, 1200);
+      }, 1200);
     }
   }
   loop();

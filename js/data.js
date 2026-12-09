@@ -30,8 +30,8 @@ const DATA = {
     email: 'AmirhosseinSafaeiOG@gmail.com',
     bio: [
       'Video editor and motion designer with 4+ years in Adobe Premiere Pro and Photoshop, and 1+ year in After Effects — motion graphics, VFX compositing and complete project delivery for clients.',
-      'Digital creator: builder of Harmonia, a cyberpunk-styled music player shipping on Linux, Windows and Android.',
-      'This portfolio is an interactive 3D showcase of that work — walk the plaza, open a pillar, and browse the cards.'
+      'Digital creator: builder of Harmonia, a music player with a dark-themed UI, shipping on Linux, Windows and Android.',
+      'This portfolio is an interactive 3D showcase of that work — walk through the scene and browse the cards.'
     ],
     stats: [
       { label: 'EDITING',  value: '4+ YRS' },
@@ -54,32 +54,32 @@ const DATA = {
      js/photos.js as a data URI (which is what actually displays everywhere). */
   cards: {
     skills: [
-      { key:'premiere',    icon:'✂', title:'PREMIERE PRO',   sub:'Video Editing',
+      { key:'premiere',    title:'PREMIERE PRO',   sub:'Video Editing',
         note:'4+ years — cuts, colour, sound design and full delivery',
         img:'assets/cards/premiere-pro.jpg',
         accent:0x9999ff, css:'#9999ff' },
-      { key:'photoshop',   icon:'▦', title:'PHOTOSHOP',      sub:'Image & Design',
+      { key:'photoshop',   title:'PHOTOSHOP',      sub:'Image & Design',
         note:'Compositing, retouching, thumbnails and key art',
         img:'assets/cards/photoshop.jpg',
         accent:0x31a8ff, css:'#31a8ff' },
-      { key:'afterfx',     icon:'▶', title:'AFTER EFFECTS',  sub:'Motion Graphics · VFX',
+      { key:'afterfx',     title:'AFTER EFFECTS',  sub:'Motion Graphics · VFX',
         note:'1+ year — titles, VFX compositing and animation',
         img:'assets/cards/after-effects.jpg',
         accent:0xd291ff, css:'#d291ff' },
-      { key:'motion',      icon:'✦', title:'MOTION DESIGN',  sub:'Animation & Visual Rhythm',
+      { key:'motion',      title:'MOTION DESIGN',  sub:'Animation & Visual Rhythm',
         note:'Kinetic type, transitions and reactive visuals',
         img:'assets/cards/motion-design.jpg',
-        accent:0xff5c8a, css:'#ff5c8a' }
+        accent:0xc98aa0, css:'#c98aa0' }
     ],
     projects: [
-      { key:'harmonia',    icon:'♪', title:'HARMONIA',       sub:'Music Player · v3.0.0',
-        note:'Cyberpunk-styled music player for Linux, Windows and Android',
+      { key:'harmonia',    title:'HARMONIA',       sub:'Music Player · v3.0.0',
+        note:'Music player with a dark-themed UI for Linux, Windows and Android',
         img:'assets/cards/harmonia.jpg',
-        accent:0x00f5ff, css:'#00f5ff' },
-      { key:'portfolio3d', icon:'⬢', title:'3D PORTFOLIO',   sub:'Interactive 3D Showcase',
-        note:'This walkable cyberpunk plaza — a real-time 3D portfolio experience',
+        accent:0x7fb7bd, css:'#7fb7bd' },
+      { key:'portfolio3d', title:'3D PORTFOLIO',   sub:'Interactive 3D Showcase',
+        note:'This walkable 3D scene — a real-time 3D portfolio experience',
         img:'assets/cards/3d-portfolio.jpg',
-        accent:0xbf00ff, css:'#bf00ff' }
+        accent:0xa58fc4, css:'#a58fc4' }
     ]
   },
 
@@ -88,18 +88,18 @@ const DATA = {
     {
       name: 'HARMONIA',
       version: 'v3.0.0',
-      desc: 'A single-file music player with a cyberpunk-inspired interface. Playlists, keyboard-driven navigation and a reactive visualiser.',
+      desc: 'A single-file music player with a dark-themed interface. Playlists, keyboard-driven navigation and a reactive visualiser.',
       platforms: ['Linux', 'Windows', 'Android'],
       url: 'https://github.com/Amirhossein41148/Harmonia',
-      accent: '#00f5ff'
+      accent: '#7fb7bd'
     },
     {
       name: '3D PORTFOLIO',
       version: 'INTERACTIVE SHOWCASE',
-      desc: 'A walkable real-time 3D portfolio plaza: glowing pillar zones, billboarded gallery rings, Canvas2D artwork, a Web Audio synth and full desktop + mobile controls. An interactive showcase of editing, motion-design and creative-tech work.',
+      desc: 'A walkable real-time 3D portfolio: five walk-to sections, billboarded gallery rings, Canvas2D artwork, a Web Audio synth and full desktop + mobile controls. An interactive showcase of editing, motion-design and creative-tech work.',
       platforms: ['Web', 'Interactive 3D'],
       url: 'https://github.com/Amirhossein41148/amirhossein-portfolio-pro',
-      accent: '#bf00ff'
+      accent: '#a58fc4'
     }
   ],
 
@@ -118,7 +118,7 @@ const DATA = {
       title: 'CREATIVE TECH PROJECTS',
       meta: 'HARMONIA · INTERACTIVE 3D PORTFOLIO',
       points: [
-        'Harmonia: a cyberpunk-styled music player shipped for Linux, Windows and Android.',
+        'Harmonia: a music player with a dark-themed UI, shipped for Linux, Windows and Android.',
         'This portfolio: an interactive 3D showcase presenting editing and motion work in a walkable plaza.',
         'Ongoing creative-tech experiments published as open source on GitHub.'
       ]
@@ -136,21 +136,29 @@ const DATA = {
   focus: ['Motion graphics & VFX', 'Video editing for creators & brands', 'Creative tech & interactive showcases', 'Visual storytelling'],
 
   contact: [
-    { icon:'⌘', label:'GITHUB', value:'Amirhossein41148',
-      href:'https://github.com/Amirhossein41148' },
-    { icon:'✉', label:'EMAIL',  value:'AmirhosseinSafaeiOG@gmail.com',
-      href:'mailto:AmirhosseinSafaeiOG@gmail.com' }
+    { label:'GITHUB', value:'Amirhossein41148',
+      href:'https://github.com/Amirhossein41148' }
   ],
 
-  /* Zones you can walk to. x/z are world coords, radius = auto-open distance.
-     gallery: 'skills' | 'projects' | null — which card ring stands here.
-     Order in this array = warp keys 1–5 and the top nav order. */
+  /* Zones you can walk to — an axial layout, not a pentagon: ABOUT on the
+     north axis, the two gallery wings east/west, EXPERIENCE and CONTACT on
+     the southern diagonals. x/z are world coords, radius = auto-open
+     distance. gallery rows: card i of n sits at (cx,cz) + (ax,az) *
+     (i - (n-1)/2) * gap. view: per-zone camera framing (cam/look/fov)
+     consumed by World.teleportTo. Order = warp keys 1-5 and nav order. */
   nodes: [
-    { id:'about',      label:'ABOUT',      x:  0, z:-18, colour:0x00f5ff, radius:5, gallery:null       },
-    { id:'skills',     label:'SKILLS',     x: 24, z: -4, colour:0xff006e, radius:6, gallery:'skills'   },
-    { id:'projects',   label:'PROJECTS',   x:-24, z: -4, colour:0xffbe0b, radius:6, gallery:'projects' },
-    { id:'experience', label:'EXPERIENCE', x:-16, z: 20, colour:0xbf00ff, radius:5, gallery:null       },
-    { id:'contact',    label:'CONTACT',    x: 16, z: 20, colour:0x00ff9d, radius:5, gallery:null       }
+    { id:'about',      label:'ABOUT',      x:  0, z:-40, colour:0xc8a96a, radius:7, gallery:null,
+      view:{ cam:[0,-30], look:[0,3.0,-40], fov:70 } },
+    { id:'skills',     label:'SKILLS',     x:-36, z: -6, colour:0xc8a96a, radius:6, gallery:'skills',
+      row:{ cx:-46, cz:-6, ax:0, az:1, gap:8 },
+      view:{ cam:[-26,-6], look:[-46,2.6,-6], fov:72 } },
+    { id:'projects',   label:'PROJECTS',   x: 36, z: -6, colour:0xc8a96a, radius:6, gallery:'projects',
+      row:{ cx:46, cz:-6, ax:0, az:1, gap:9 },
+      view:{ cam:[26,-6], look:[46,2.6,-6], fov:72 } },
+    { id:'experience', label:'EXPERIENCE', x:-26, z: 28, colour:0xc8a96a, radius:6, gallery:null,
+      view:{ cam:[-19.9,21.4], look:[-26,3.0,28], fov:70 } },
+    { id:'contact',    label:'CONTACT',    x: 26, z: 28, colour:0xc8a96a, radius:6, gallery:null,
+      view:{ cam:[19.9,21.4], look:[26,3.0,28], fov:70 } }
   ]
 };
 
