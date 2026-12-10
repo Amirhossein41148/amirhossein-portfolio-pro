@@ -264,6 +264,7 @@
     <nav class="nav" id="nav"></nav>
     <div class="topright">
       <button class="chip icon" id="musicBtn" title="Sound (M)" aria-label="Sound off" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path class="wv" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="wv" d="M18.2 6a9 9 0 0 1 0 12"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button>
+      <button class="chip" id="lockBtn" title="Walk mode — pointer lock (L)" aria-label="Walk mode — pointer lock"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
       <button class="chip" id="helpBtn" title="Controls (H)" aria-label="Help and controls">?</button>
     </div>
   </header>
@@ -282,20 +283,28 @@
 
   <!-- desktop key hints -->
   <div class="hint" id="hint">
+    <div class="keys"><span class="k wide">DRAG</span><span class="kl">LOOK</span></div>
+    <div class="keys"><span class="k wide">SCROLL</span><span class="kl">MOVE</span></div>
+    <div class="keys"><span class="k">1</span>–<span class="k">5</span><span class="kl">SECTIONS</span></div>
     <div class="keys">
       <span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span>
-      <span class="kl">MOVE</span>
+      <span class="kl">WALK</span>
     </div>
-    <div class="keys"><span class="k wide">MOUSE</span><span class="kl">LOOK</span></div>
-    <div class="keys"><span class="k wide">SHIFT</span><span class="kl">SPRINT</span></div>
-    <div class="keys"><span class="k">1</span>–<span class="k">5</span><span class="kl">SECTIONS</span></div>
+    <div class="keys"><span class="k wide">L</span><span class="kl">WALK MODE</span></div>
     <div class="keys"><span class="k wide">ESC</span><span class="kl">RELEASE</span></div>
   </div>
 
-  <div class="locknote" id="lockNote">
-    <span class="pulse"></span>
-    Click to enter · WASD to move
+  <!-- one-time first-visit hint: shown until dismissed (localStorage),
+       never gates input — the scene works without it -->
+  <div class="first-hint hidden" id="firstHint" role="note">
+    <div class="fh-lines">
+      <p>Click a section name to fly there</p>
+      <p>Drag to look around · Scroll to move</p>
+    </div>
+    <button class="fh-x" id="firstHintX" aria-label="Dismiss hint">✕</button>
   </div>
+
+  <button class="chip overview-btn hidden" id="overviewBtn" aria-label="Back to overview">← Back to overview</button>
 </div>
 
 <!-- ░░ mobile controls ░░
@@ -329,11 +338,12 @@
   <div class="help-card">
     <h3>DESKTOP</h3>
     <table>
-      <tr><td><b>W A S D</b></td><td>Walk</td></tr>
-      <tr><td><b>Mouse</b></td><td>Look around</td></tr>
-      <tr><td><b>Click a card</b></td><td>Open it full size</td></tr>
-      <tr><td><b>Shift</b></td><td>Sprint</td></tr>
-      <tr><td><b>1 – 5</b></td><td>Fly to a section</td></tr>
+      <tr><td><b>Section menu / 1 – 5</b></td><td>Fly to a section</td></tr>
+      <tr><td><b>Drag</b></td><td>Look around</td></tr>
+      <tr><td><b>Scroll</b></td><td>Move forward / back</td></tr>
+      <tr><td><b>Click a label or card</b></td><td>Fly there / open it full size</td></tr>
+      <tr><td><b>W A S D</b> + <b>L</b></td><td>Walk mode (pointer lock) — optional</td></tr>
+      <tr><td><b>Shift</b></td><td>Sprint (walk mode)</td></tr>
       <tr><td><b>B</b></td><td>Toggle effects</td></tr>
       <tr><td><b>M</b></td><td>Sound on / off</td></tr>
       <tr><td><b>H</b> / <b>?</b></td><td>This panel</td></tr>
@@ -383,6 +393,7 @@
       <h3 id="lbTitle">—</h3>
       <p class="lb-sub" id="lbSub"></p>
       <p class="lb-note" id="lbNote"></p>
+      <a class="btn lb-link" id="lbLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Open</a>
       <span class="lb-tag" id="lbTag" hidden>PHOTO</span>
     </figcaption>
     <button class="lb-x" id="lbClose" aria-label="close">✕</button>
@@ -390,7 +401,16 @@
 </div>
 
 <noscript>
-  <div class="noscript">This portfolio is a real-time 3D scene — please enable JavaScript.</div>
+  <div class="noscript">
+    <p>This portfolio is a real-time 3D scene — please enable JavaScript. You can still reach Amirhossein Safaei (Video Editor · Motion Designer) directly:</p>
+    <ul>
+      <li>Email: <a href="mailto:AmirhosseinSafaeiOG@gmail.com">AmirhosseinSafaeiOG@gmail.com</a></li>
+      <li>GitHub: <a href="https://github.com/Amirhossein41148" target="_blank" rel="noopener noreferrer">Amirhossein41148</a></li>
+      <li>LinkedIn: <a href="https://www.linkedin.com/in/amirhossein-safaei-dev/" target="_blank" rel="noopener noreferrer">amirhossein-safaei-dev</a></li>
+      <li>Telegram: <a href="https://t.me/AmirPrem" target="_blank" rel="noopener noreferrer">@AmirPrem</a></li>
+      <li>Showreel: <a href="https://drive.google.com/drive/folders/1jG21p7V88Bb3mU19w3qpWWd9RhHCb7Wn" target="_blank" rel="noopener noreferrer">Video Editing Samples — Google Drive folder</a></li>
+    </ul>
+  </div>
 </noscript>
 
 <!-- ░░ boot error card — replaces the old silent black screen ░░ -->

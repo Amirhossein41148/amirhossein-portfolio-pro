@@ -101,13 +101,15 @@
     document.fonts.ready.then(() => { if (World.ready) World.refreshLabels(); });
   }
 
-  /* ------------------------------------------------------- pointer lock */
+  /* ------------------------------------------- pointing, dragging, lock
+     The scene is fully usable with NO pointer lock and NO keys: click a
+     floating label or a section name to fly there, drag to look, scroll
+     to move. Pointer lock survives only as the optional walk mode — the
+     lock button in the top bar or the L key — and a plain canvas click
+     NEVER engages it. */
+  let wantLock = null;
   if (!IS_MOBILE) {
-    /* A click has two possible meanings on the canvas: "grab the mouse and
-       walk" or "open the card I just clicked". Cards win — otherwise a stand
-       could never be opened with a mouse, because the first click would always
-       be eaten by the pointer-lock request. */
-    const wantLock = () => {
+    wantLock = () => {
       if (!World.locked && canvas.requestPointerLock) canvas.requestPointerLock();
     };
 
@@ -116,26 +118,56 @@
     canvas.addEventListener('mousedown', () => {
       if (World.flight || World.introFlight) World.cancelFlight('input');
     });
-    canvas.addEventListener('wheel', () => {
-      if (World.flight || World.introFlight) World.cancelFlight('input');
+    canvas.addEventListener('wheel', e => {
+      if (World.flight || World.introFlight) { World.cancelFlight('input'); return; }
+      if (!World.locked) World.dolly(-Math.sign(e.deltaY) * 1.5);
     }, { passive: true });
 
-    canvas.addEventListener('click', (e) => {
-      if (Lightbox.isOpen()) return;
-      // While the pointer is locked the cursor is centred, so a click cannot be
-      // aimed at anything — go straight to walking.
-      if (!World.locked) {
-        const hit = World.pickCard(e.clientX, e.clientY);
-        if (hit) {
-          // a function, so the flight target is re-projected on close
-          Lightbox.open(hit.kind, hit.key, null,
-            () => World.cardScreenRect(hit.card));
-          return;
-        }
-      }
-      wantLock();
+    /* Drag to look around; hover raycasts the floating labels for the
+       pointer cursor + highlight. A drag that actually moved must not
+       turn into a click pick on release. */
+    let drag = null, dragMoved = false, lastHover = 0;
+    canvas.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || World.locked) return;
+      drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY };
+      dragMoved = false;
     });
-    document.getElementById('lockNote').addEventListener('click', wantLock);
+    canvas.addEventListener('pointermove', e => {
+      if (drag && !World.locked) {
+        if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) dragMoved = true;
+        World.look(e.clientX - drag.x, e.clientY - drag.y, 0.0038);
+        drag.x = e.clientX; drag.y = e.clientY;
+        return;
+      }
+      if (World.locked) return;
+      const now = performance.now();
+      if (now - lastHover < 70) return;
+      lastHover = now;
+      const id = World.pickLabel(e.clientX, e.clientY);
+      World.hoverLabel = id;
+      canvas.style.cursor = id ? 'pointer' : '';
+    });
+    addEventListener('pointerup', () => { drag = null; });
+    canvas.addEventListener('pointerleave', () => { World.hoverLabel = null; canvas.style.cursor = ''; });
+
+    canvas.addEventListener('click', e => {
+      if (Lightbox.isOpen()) return;
+      if (World.locked) return;              // locked clicks are walk input
+      if (dragMoved) { dragMoved = false; return; }
+      const label = World.pickLabel(e.clientX, e.clientY);
+      if (label) { UI.dismissHint(); World.flyTo(label); return; }
+      const hit = World.pickCard(e.clientX, e.clientY);
+      if (hit) {
+        // a function, so the flight target is re-projected on close
+        Lightbox.open(hit.kind, hit.key, null,
+          () => World.cardScreenRect(hit.card));
+      }
+    });
+
+    document.getElementById('lockBtn').addEventListener('click', () => {
+      if (World.locked) document.exitPointerLock();
+      else wantLock();
+    });
 
     document.addEventListener('pointerlockchange', () => {
       World.locked = document.pointerLockElement === canvas;
@@ -210,6 +242,11 @@
 
     if (e.code === 'KeyM') {
       Audio2.toggle();
+    }
+
+    if (e.code === 'KeyL' && wantLock) {
+      if (World.locked) document.exitPointerLock();
+      else wantLock();
     }
 
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space',

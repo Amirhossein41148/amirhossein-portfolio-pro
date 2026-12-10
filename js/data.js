@@ -17,6 +17,8 @@ const SIZES = {
   profile: { w: 500, h: 500 }    // 1:1
 };
 
+const DRIVE_URL = 'https://drive.google.com/drive/folders/1jG21p7V88Bb3mU19w3qpWWd9RhHCb7Wn';
+
 const DATA = {
   identity: {
     name: 'Amirhossein Safaei',
@@ -27,6 +29,9 @@ const DATA = {
     tagline: 'Video Editor · Motion Designer · Digital Creator',
     github: 'Amirhossein41148',
     githubUrl: 'https://github.com/Amirhossein41148',
+    linkedin: 'amirhossein-safaei-dev',
+    linkedinUrl: 'https://www.linkedin.com/in/amirhossein-safaei-dev/',
+    telegram: 'AmirPrem',
     email: 'AmirhosseinSafaeiOG@gmail.com',
     bio: [
       'Video editor and motion designer with 4+ years in Adobe Premiere Pro and Photoshop, and 1+ year in After Effects — motion graphics, VFX compositing and complete project delivery for clients.',
@@ -72,6 +77,10 @@ const DATA = {
         accent:0xc98aa0, css:'#c98aa0' }
     ],
     projects: [
+      { key:'showreel',    title:'SHOWREEL',       sub:'Video Editing Samples',
+        note:'Selected editing and motion work — opens the Drive folder',
+        big:true, url:DRIVE_URL, cta:'Open Google Drive folder',
+        accent:0xc8a96a, css:'#c8a96a' },
       { key:'harmonia',    title:'HARMONIA',       sub:'Music Player · v3.0.0',
         note:'Music player with a dark-themed UI for Linux, Windows and Android',
         img:'assets/cards/harmonia.jpg',
@@ -86,6 +95,15 @@ const DATA = {
   /* Featured projects — panel list (the same work as the PROJECTS ring). */
   projects: [
     {
+      name: 'VIDEO EDITING SAMPLES',
+      version: 'SHOWREEL',
+      desc: 'Selected video editing and motion design work, collected in one Google Drive folder.',
+      platforms: ['Google Drive', 'Video'],
+      url: DRIVE_URL,
+      cta: 'Open Google Drive folder',
+      accent: '#c8a96a'
+    },
+    {
       name: 'HARMONIA',
       version: 'v3.0.0',
       desc: 'A single-file music player with a dark-themed interface. Playlists, keyboard-driven navigation and a reactive visualiser.',
@@ -96,7 +114,7 @@ const DATA = {
     {
       name: '3D PORTFOLIO',
       version: 'INTERACTIVE SHOWCASE',
-      desc: 'A walkable real-time 3D portfolio: five walk-to sections, billboarded gallery rings, Canvas2D artwork, a Web Audio synth and full desktop + mobile controls. An interactive showcase of editing, motion-design and creative-tech work.',
+      desc: 'A walkable real-time 3D portfolio: five walk-to sections, billboarded gallery rows, Canvas2D artwork, an ambient soundtrack and full desktop + mobile controls. An interactive showcase of editing, motion-design and creative-tech work.',
       platforms: ['Web', 'Interactive 3D'],
       url: 'https://github.com/Amirhossein41148/amirhossein-portfolio-pro',
       accent: '#a58fc4'
@@ -135,10 +153,6 @@ const DATA = {
 
   focus: ['Motion graphics & VFX', 'Video editing for creators & brands', 'Creative tech & interactive showcases', 'Visual storytelling'],
 
-  contact: [
-    { label:'GITHUB', value:'Amirhossein41148',
-      href:'https://github.com/Amirhossein41148' }
-  ],
 
   /* Zones you can walk to — an axial layout, not a pentagon: ABOUT on the
      north axis, the two gallery wings east/west, EXPERIENCE and CONTACT on
@@ -161,6 +175,21 @@ const DATA = {
       view:{ cam:[19.9,21.4], look:[26,3.0,28], fov:70 } }
   ]
 };
+
+/* Contact links are built FROM identity, so every URL exists exactly
+   once in this file (in identity, above). The UI renders these four as
+   identical buttons with brand icons. */
+DATA.contact = [
+  { key:'email',    label:'Email',    value: DATA.identity.email,
+    href: 'mailto:' + DATA.identity.email, icon: 'gmail' },
+  { key:'github',   label:'GitHub',   value: DATA.identity.github,
+    href: DATA.identity.githubUrl, icon: 'github' },
+  { key:'linkedin', label:'LinkedIn', value: DATA.identity.linkedin,
+    href: DATA.identity.linkedinUrl, icon: 'linkedin' },
+  { key:'telegram', label:'Telegram', value: '@' + DATA.identity.telegram,
+    href: 'https://t.me/' + DATA.identity.telegram, icon: 'telegram' }
+];
+DATA.driveUrl = DRIVE_URL;
 
 window.DATA = DATA;
 window.SIZES = SIZES;

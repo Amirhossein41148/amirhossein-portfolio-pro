@@ -171,6 +171,7 @@ const World = {
   openedBy: null,         // 'walk' | 'nav' — how the current panel was opened; only 'walk' panels auto-close
   _dwellFor: null, _dwellT: 0,   // proximity dwell: a zone must be occupied 350ms before its panel opens
   inputBlocked: false,                    // true while the lightbox is open
+  hoverLabel: null,                       // zone id under the cursor (desktop hover raycast)
   _tmpV: null,
   lightBudget: 0, lightsUsed: 0, renderFails: 0,
 
@@ -813,6 +814,7 @@ const World = {
       // line. Base opacity .50, brightening to full with proximity. fog is
       // off so the word stays legible at plaza distances.
       const label = this._labelSprite(n.label, hex, 6.2);
+      label.userData.nodeId = n.id;
       label.position.y = 3.2;
       label.material.opacity = 0.50;
       label.material.fog = false;
@@ -873,8 +875,9 @@ const World = {
      ================================================================= */
   _makeCardMesh(entry, size, kind) {
     const target = { w: size.w, h: size.h };
-    // world size: keep the exact source aspect ratio
-    const worldH = 4.8;
+    // world size: keep the exact source aspect ratio; a featured card
+    // (the showreel) stands larger than the rest of its row
+    const worldH = entry.big ? 5.8 : 4.8;
     const worldW = worldH * (target.w / target.h);
 
     /* forTexture:true — a canvas that has been tainted by a file:// photo
@@ -1255,12 +1258,34 @@ const World = {
     const n = this.nodes.find(x => x.id === id);
     if (!n || !n.view || !this.ready) return Promise.resolve(false);
     if (this.inputBlocked) return Promise.resolve(false);      // lightbox open
-    if (this.flight && this.flight.id === id) return this.flight.promise;
-    if (this.introFlight) this.introFlight = null;
 
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return this._fadeTeleport(id);
     }
+    return this._flyToNode(n);
+  },
+
+  /* Back to the spawn overview: the same flight machinery with a null
+     zone — no panel opens on landing, nothing becomes the active node. */
+  overview() {
+    if (!this.ready || this.inputBlocked) return Promise.resolve(false);
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.camera.position.set(0, CFG.eyeHeight, 36);
+      this.yaw = 0;
+      this.pitch = -0.02;
+      this.vel.set(0, 0, 0);
+      this.activeNode = null;
+      this.openedBy = null;
+      this.navHold = null;
+      return Promise.resolve(true);
+    }
+    return this._flyToNode({ id: null, view: { cam: [0, 36], look: [0, 3.0, -40], fov: 74 } });
+  },
+
+  _flyToNode(n) {
+    const id = n.id;
+    if (this.flight && this.flight.id === id) return this.flight.promise;
+    if (this.introFlight) this.introFlight = null;
 
     // retarget: the old flight resolves as cancelled; the new one starts
     // from the CURRENT pose, so there is never a snap
@@ -1357,7 +1382,7 @@ const World = {
     }
     f.fk = this._smoother((u - 0.6) / 0.4);
 
-    if (!f.opened && u >= f.openAt) { f.opened = true; UI.openPanel(f.id, false); }
+    if (f.id && !f.opened && u >= f.openAt) { f.opened = true; UI.openPanel(f.id, false); }
     if (u >= 1) this._landFlight();
   },
 
@@ -1376,9 +1401,9 @@ const World = {
     this.openedBy = 'nav';
     this.navHold = { x: f.p1.x, z: f.p1.z };
     this.dismissed = null;
-    if (!f.opened) { f.opened = true; UI.openPanel(f.id, false); }
+    if (f.id && !f.opened) { f.opened = true; UI.openPanel(f.id, false); }
     document.body.classList.remove('flying');
-    if (window.Audio2 && Audio2.setZone) Audio2.setZone(f.id);
+    if (f.id && window.Audio2 && Audio2.setZone) Audio2.setZone(f.id);
     this.flight = null;
     f.resolve(true);
   },
@@ -1399,7 +1424,7 @@ const World = {
     if (this.scene.fog) this.scene.fog.density = f.baseFog;
     if (this.bloomPass) this.bloomPass.strength = f.baseBloom;
     document.body.classList.remove('flying');
-    if (Math.min(1, f.t / f.dur) > 0.5) {
+    if (f.id && Math.min(1, f.t / f.dur) > 0.5) {
       this.activeNode = f.id;
       this.openedBy = 'nav';
       this.navHold = { x: this.camera.position.x, z: this.camera.position.z };
@@ -1607,6 +1632,12 @@ const World = {
       n.ring.material.opacity = 0.10 + k * 0.35;
       let lo = 0.50 + k * 0.50;
       if (this.flight && this.flight.id !== n.id) lo *= 0.6;
+      if (this.hoverLabel === n.id) {
+        lo = Math.min(1, lo + 0.3);
+        n.label.scale.set(6.2 * 1.07, (6.2 / 4) * 1.07, 1);
+      } else if (n.label.scale.x !== 6.2) {
+        n.label.scale.set(6.2, 6.2 / 4, 1);
+      }
       n.label.material.opacity = lo;
       n.label.position.y = 3.2 + Math.sin(t * 1.2 + i) * 0.05 + (n.flightK || 0) * 0.3;
     });
@@ -1680,6 +1711,34 @@ const World = {
     }
 
     return { dt, t };
+  },
+
+  /* Raycast the floating zone labels: a click/tap on a word flies there,
+     and the desktop hover pass uses the same test for the pointer cursor
+     and highlight. Sprites need raycaster.camera — setFromCamera provides
+     it; the explicit assignment below is belt-and-braces for r128. */
+  pickLabel(clientX, clientY) {
+    if (!this.ready || !this.camera || !this.nodes.length) return null;
+    if (!this._ray) this._ray = new THREE.Raycaster();
+    const ndc = new THREE.Vector2(
+      (clientX / innerWidth) * 2 - 1,
+      -(clientY / innerHeight) * 2 + 1
+    );
+    this._ray.setFromCamera(ndc, this.camera);
+    if (!this._ray.camera) this._ray.camera = this.camera;
+    const hits = this._ray.intersectObjects(this.nodes.map(n => n.label), false);
+    return hits.length ? (hits[0].object.userData.nodeId || null) : null;
+  },
+
+  /* Scroll-to-move: glide along the view direction, clamped to the same
+     bounds as walking. Used by the wheel handler — no keys, no lock. */
+  dolly(d) {
+    if (!this.ready || this.flight || this.introFlight) return;
+    const B = CFG.bounds;
+    this.camera.position.x = Math.max(-B, Math.min(B,
+      this.camera.position.x - Math.sin(this.yaw) * d));
+    this.camera.position.z = Math.max(-B, Math.min(B,
+      this.camera.position.z - Math.cos(this.yaw) * d));
   },
 
   /* ══════════════════════ CLICK / TAP A CARD STAND ══════════════════════

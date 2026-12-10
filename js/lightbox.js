@@ -38,7 +38,8 @@ const Lightbox = {
     this.el = {
       box: $('#lightbox'), card: $('#lbCard'), art: $('#lbArt'),
       title: $('#lbTitle'), sub: $('#lbSub'), note: $('#lbNote'),
-      tag: $('#lbTag'), close: $('#lbClose'), scrim: $('#lbScrim')
+      tag: $('#lbTag'), close: $('#lbClose'), scrim: $('#lbScrim'),
+      link: $('#lbLink')
     };
     if (!this.el.box) return;
 
@@ -82,6 +83,18 @@ const Lightbox = {
     this.el.sub.textContent = entry.sub || entry.note || '';
     this.el.note.textContent = (entry.sub && entry.note) ? entry.note : '';
     this.el.note.hidden = !this.el.note.textContent;
+
+    // an entry with an outbound URL (the showreel's Drive folder) gets a
+    // real link button under its description
+    if (this.el.link) {
+      if (entry.url) {
+        this.el.link.href = entry.url;
+        this.el.link.textContent = entry.cta || 'Open link';
+        this.el.link.hidden = false;
+      } else {
+        this.el.link.hidden = true;
+      }
+    }
 
     /* ---- move the real canvas in.
        Even when the tap came from a 3D stand, the canvas used is the PANEL

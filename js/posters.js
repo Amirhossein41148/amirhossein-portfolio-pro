@@ -142,6 +142,47 @@ function drawProCard(spec) {
   };
 }
 
+/* ═══════════════ SHOWREEL — play-button art, no photo ═════════════════
+   The featured Projects card: a champagne ring with a filled play
+   triangle on the standard dark card scene. Procedural, like every
+   fallback here — the card never carries an image. */
+function drawShowreel(ctx, W, H) {
+  const accent = '#c8a96a';
+  ctx.fillStyle = P.grad(ctx, 0, 0, 0, H, [[0, '#0d1016'], [0.55, '#10131a'], [1, '#08090d']]);
+  ctx.fillRect(0, 0, W, H);
+  P.stars(ctx, W, H, 30, 'rgba(220,215,200,.55)');
+  const cx = W / 2, cy = H * 0.40, R = W * 0.30;
+  P.glow(ctx, accent, 18, () => {
+    ctx.strokeStyle = accent; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.5; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.22, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  });
+  // filled play triangle, optically centred
+  P.glow(ctx, accent, 22, () => {
+    ctx.fillStyle = '#ecebe6';
+    const s = R * 0.62;
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.52, cy - s * 0.62);
+    ctx.lineTo(cx - s * 0.52, cy + s * 0.62);
+    ctx.lineTo(cx + s * 0.72, cy);
+    ctx.closePath(); ctx.fill();
+  });
+  // timeline ticks under the ring
+  ctx.fillStyle = accent;
+  const n = 15, bw = W * 0.032, gap = W * 0.018, x0 = cx - (n * bw + (n - 1) * gap) / 2;
+  for (let i = 0; i < n; i++) {
+    const h = (Math.sin(i * 1.7) * 0.5 + 0.5) * H * 0.055 + H * 0.018;
+    ctx.globalAlpha = 0.35 + (h / (H * 0.075)) * 0.65;
+    ctx.fillRect(x0 + i * (bw + gap), H * 0.60 - h, bw, h);
+  }
+  ctx.globalAlpha = 1;
+  P.scan(ctx, W, H, 0.05);
+  P.frame(ctx, W, H, accent);
+  P.caption(ctx, W, H, 'SHOWREEL', 'VIDEO EDITING SAMPLES', accent);
+}
+
 /* ═══════════════════ PROFILE (500x500, square fallback) ═════════════════ */
 function drawProfile(ctx, W, H) {
   ctx.fillStyle = P.grad(ctx, 0, 0, W, H, [[0, '#1b0a3a'], [0.55, '#3a0f5e'], [1, '#0a0418']]);
@@ -197,6 +238,7 @@ const POSTERS = {
   profile: drawProfile
 };
 Object.keys(PRO_CARD_SPECS).forEach(key => { POSTERS[key] = drawProCard(PRO_CARD_SPECS[key]); });
+POSTERS.showreel = drawShowreel;
 
 const _posterCache = {};
 

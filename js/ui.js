@@ -4,6 +4,15 @@
    when present and the drawn artwork stands in when they're not.
    ========================================================================= */
 
+/* Brand icons for the contact buttons: official simple-icons glyphs,
+   drawn in currentColor at 21px. One map, used by every contact button. */
+const ICONS = {
+  gmail:    '<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z"/></svg>',
+  github:   '<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>',
+  linkedin: '<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>',
+  telegram: '<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>'
+};
+
 const UI = {
   el: {}, current: null, minimapCtx: null,
   fpsSamples: [], lastFpsPaint: 0,
@@ -14,7 +23,7 @@ const UI = {
     this.el = {
       loader: $('#loader'), loadBar: $('#loadBar'), loadStat: $('#loadStat'),
       hud: $('#hud'), nav: $('#nav'), panels: $('#panels'),
-      hint: $('#hint'), lockNote: $('#lockNote'),
+      hint: $('#hint'), firstHint: $('#firstHint'), overviewBtn: $('#overviewBtn'),
       minimap: $('#minimap'), coords: $('#coords'), fps: $('#fps'), zone: $('#zone'),
       tierline: $('#tierline'), radar: $('#radar'),
       fxToggle: $('#fxToggle'), helpBtn: $('#helpBtn'), help: $('#help'),
@@ -29,6 +38,9 @@ const UI = {
     this._buildNav();
     this._buildPanels();
     this._wireButtons();
+    let hintSeen = false;
+    try { hintSeen = !!localStorage.getItem('amirhossein.hint'); } catch (e) { /* storage may refuse */ }
+    if (!hintSeen && this.el.firstHint) this.el.firstHint.classList.remove('hidden');
     if (IS_MOBILE) this._enableMobile();
   },
 
@@ -53,6 +65,13 @@ const UI = {
     }
   },
 
+  /* One-time hint: hide it and remember, so it never nags twice. Called
+     by its own × button and by the first successful navigation. */
+  dismissHint() {
+    if (this.el.firstHint) this.el.firstHint.classList.add('hidden');
+    try { localStorage.setItem('amirhossein.hint', '1'); } catch (e) { /* storage may refuse */ }
+  },
+
   setProgress(pct, msg) {
     this.el.loadBar.style.width = Math.min(100, pct) + '%';
     if (msg) this.el.loadStat.textContent = msg;
@@ -71,9 +90,16 @@ const UI = {
       a.className = 'nav-item';
       a.dataset.section = n.id;
       a.textContent = n.label;
-      a.addEventListener('click', () => { World.flyTo(n.id); });   // the flight opens the panel on approach
+      a.addEventListener('click', () => { this.dismissHint(); World.flyTo(n.id); });   // the flight opens the panel on approach
       frag.appendChild(a);
     });
+    const sr = document.createElement('button');
+    sr.className = 'nav-item nav-showreel';
+    sr.dataset.section = 'projects';
+    sr.textContent = 'Showreel';
+    sr.setAttribute('aria-label', 'Showreel — video editing samples');
+    sr.addEventListener('click', () => { this.dismissHint(); World.flyTo('projects'); });
+    frag.appendChild(sr);
     this.el.nav.appendChild(frag);
   },
 
@@ -161,7 +187,7 @@ const UI = {
           <div class="proj-head"><h4>${p.name}</h4><span class="ver">${p.version}</span></div>
           <p>${p.desc}</p>
           <div class="plats">${p.platforms.map(x => `<span class="plat">${x}</span>`).join('')}</div>
-          <a class="btn" href="${p.url}" target="_blank" rel="noopener">Open on GitHub →</a>
+          <a class="btn" href="${p.url}" target="_blank" rel="noopener noreferrer">${p.cta || 'Open on GitHub →'}</a>
         </article>`).join('')}
       <h4 class="sub">Project cards</h4>
       <div class="grid2 card-grid">
@@ -174,20 +200,13 @@ const UI = {
               <p>${g.note}</p>
             </figcaption>
           </figure>`).join('')}
-      </div>
-      <a class="ghline" href="${D.identity.githubUrl}" target="_blank" rel="noopener">
-        <span class="ghi">⌘</span> github.com/${D.identity.github}
-      </a>`));
+      </div>`));
 
-    /* CONTACT */
+    /* CONTACT — four identical champagne buttons, one per channel */
     html.push(this._panelShell('contact', 'Contact', `
-      <p style="margin-bottom:12px"><a class="btn" href="mailto:${D.identity.email}">Email — ${D.identity.email}</a></p>
-      <div class="grid2">
+      <div class="contact-grid">
         ${D.contact.map(c => `
-          <a class="card contact" href="${c.href}" target="_blank" rel="noopener">
-            <h4>${c.label}</h4>
-            <p>${c.value}</p>
-          </a>`).join('')}
+          <a class="btn contact-btn" href="${c.href}" aria-label="${c.label} — ${c.value}"${c.key === 'email' ? '' : ' target="_blank" rel="noopener noreferrer"'}>${ICONS[c.icon] || ''}<span>${c.value}</span></a>`).join('')}
       </div>
       <p class="hintline">Open to freelance video editing and motion design work.</p>`));
 
@@ -249,7 +268,8 @@ const UI = {
     });
     this.current = id;
     this._setNavActive(id);
-    // lets the CSS hide the lock note + key hints so they can never sit on
+    if (this.el.overviewBtn) this.el.overviewBtn.classList.remove('hidden');
+    // lets the CSS hide the first-visit hint + key hints so they can never sit on
     // top of the panel text you're trying to read
     document.body.classList.add('panel-open');
     const node = DATA.nodes.find(n => n.id === id);
@@ -270,6 +290,7 @@ const UI = {
     });
     this.current = null;
     this._setNavActive(null);
+    if (this.el.overviewBtn) this.el.overviewBtn.classList.add('hidden');
     document.body.classList.remove('panel-open');
     this.el.zone.textContent = 'OPEN PLAZA';
   },
@@ -283,6 +304,14 @@ const UI = {
   },
 
   _wireButtons() {
+    if (this.el.overviewBtn) {
+      this.el.overviewBtn.addEventListener('click', () => {
+        this.closePanel(true);
+        World.overview();
+      });
+    }
+    const fhX = document.getElementById('firstHintX');
+    if (fhX) fhX.addEventListener('click', () => this.dismissHint());
     this.el.fxToggle.addEventListener('click', () => {
       this.syncFx(World.toggleBloom());
     });
@@ -294,10 +323,14 @@ const UI = {
 
   setLocked(locked) {
     if (IS_MOBILE) return;
-    // Never show the lock note over an open panel — that was the bug where
-    // pressing Esc to scroll the ABOUT text popped a badge over the words.
-    const suppress = locked || !!this.current;
-    this.el.lockNote.classList.toggle('hidden', suppress);
+    // While the pointer is trapped the first-visit hint would be dead
+    // weight in the middle of the view — hide it (not a dismissal:
+    // releasing the lock brings it back if it was never closed).
+    if (this.el.firstHint) {
+      let seen = false;
+      try { seen = !!localStorage.getItem('amirhossein.hint'); } catch (e) { /* ignore */ }
+      this.el.firstHint.classList.toggle('hidden', locked || seen);
+    }
     this.el.hint.classList.toggle('dim', locked);
   },
 
@@ -309,7 +342,6 @@ const UI = {
   _enableMobile() {
     document.body.classList.add('is-mobile');
     this.el.mobileBar.classList.remove('hidden');
-    this.el.lockNote.classList.add('hidden');
 
     const joy = this.el.joy, knob = this.el.joyKnob;
     let radius = 52, cx = 0, cy = 0, id = null;
@@ -407,6 +439,13 @@ const UI = {
       if (moved > 12 || Date.now() - tapT > 350) return;      // that was a drag
       const t = e.changedTouches[0];
       if (!t) return;
+      const label = World.pickLabel(t.clientX, t.clientY);
+      if (label) {
+        this.dismissHint();
+        World.flyTo(label);
+        tapT = 0;              // consumed
+        return;
+      }
       const hit = World.pickCard(t.clientX, t.clientY);
       if (hit) {
         Lightbox.open(hit.kind, hit.key, null,

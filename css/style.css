@@ -79,7 +79,7 @@ button,a{font-family:inherit;color:inherit;cursor:pointer}
 .cine-bot{bottom:0;transform-origin:bottom}
 body.flying .cine-bar{transform:scaleY(1)}
 .cine-fade{position:fixed;inset:0;background:#0a0c10;opacity:0;pointer-events:none;z-index:67;transition:opacity .15s}
-body.flying .radar,body.flying .hint,body.flying .locknote{opacity:0;pointer-events:none}
+body.flying .radar,body.flying .hint,body.flying .first-hint{opacity:0;pointer-events:none}
 body.flying .nav-item:not(.active){opacity:.45}
 @media (max-width:720px){.cine-bar{height:3.5vh}}
 
@@ -373,7 +373,6 @@ body.panel-open .radar{opacity:.5}
 .avatar-slot .art-canvas{width:100%;height:100%;object-fit:cover}
 
 
-
 /* ─────────────────────────────────────────── projects */
 .proj{
   border:1px solid color-mix(in srgb,var(--accent) 42%,transparent);
@@ -399,16 +398,26 @@ body.panel-open .radar{opacity:.5}
 }
 .btn:hover{background:var(--pink);color:#fff;box-shadow:0 0 22px rgba(200,169,106,.45)}
 
-.ghline{
-  display:flex;align-items:center;gap:9px;margin-top:15px;padding-top:14px;
-  border-top:1px solid var(--line);text-decoration:none;
-  font-family:var(--f-head);font-size:.6rem;letter-spacing:.08em;color:var(--txt-dim);
-  transition:.2s;
-}
-.ghline:hover{color:var(--cyan)}
-.ghi{font-size:1.1rem;color:var(--cyan)}
+/* Contact buttons: four identical champagne .btn links with brand icons.
+   One column on narrow panels, 2x2 on wide ones. */
+.contact-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:12px}
+@media (min-width:720px){.contact-grid{grid-template-columns:1fr 1fr}}
+.contact-btn{display:flex;align-items:center;gap:10px;min-height:44px}
+.contact-btn svg{flex:none}
+.contact-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contact-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 
-/* ─────────────────────────────────────────── hints + lock note */
+/* Showreel nav item: the one champagne-filled entry in the section menu */
+.nav-showreel{color:var(--cyan);border:1px solid var(--pink);border-radius:999px}
+.nav-showreel:hover{background:rgba(200,169,106,.14)}
+
+/* Back-to-overview: appears once a zone has been entered */
+.overview-btn{
+  position:absolute;left:50%;bottom:calc(clamp(12px,2vw,24px) + 56px);
+  transform:translateX(-50%);z-index:2;white-space:nowrap;
+}
+
+/* ─────────────────────────────────────────── hints + first-visit hint */
 .hint{
   position:absolute;bottom:clamp(12px,2vw,24px);left:50%;transform:translateX(-50%);
   display:flex;gap:clamp(10px,2vw,26px);align-items:center;flex-wrap:wrap;
@@ -433,38 +442,34 @@ body.panel-open .hint{opacity:.12}
 .k.wide{min-width:48px}
 .kl{font-family:var(--f-head);font-size:.44rem;letter-spacing:.08em;color:var(--txt-dim);margin-left:3px}
 
-/* ─────────────────── lock note
-   BUGFIX (v7): this used to sit dead-centre at top:50% with a z-index above
-   the panels. When you pressed Esc to scroll the ABOUT text, it reappeared
-   right on top of the paragraphs. It now lives BELOW the panel in z-order,
-   sits above the hint bar rather than centre-screen, and hides itself
-   entirely while any panel is open. */
-.locknote{
+.first-hint{
   position:absolute;left:50%;
   bottom:calc(clamp(12px,2vw,24px) + 56px);
   transform:translateX(-50%);
-  display:flex;align-items:center;gap:11px;
-  padding:11px 20px;border-radius:999px;
-  background:rgba(10,12,16,.82);border:1px solid var(--line-hot);
+  display:flex;align-items:flex-start;gap:14px;
+  padding:12px 16px;border-radius:12px;
+  background:rgba(10,12,16,.85);border:1px solid var(--line-hot);
   backdrop-filter:blur(12px);
-  font-family:var(--f-head);font-size:.58rem;letter-spacing:.08em;color:var(--cyan);
-  box-shadow:0 0 30px rgba(200,169,106,.22);
-  animation:floatUp 2.6s ease-in-out infinite;
+  box-shadow:0 0 30px rgba(200,169,106,.18);
   transition:opacity .3s,visibility .3s;
   z-index:1;                 /* panels are z-index 3 — never covered again */
-  white-space:nowrap;max-width:92vw;
+  max-width:92vw;
 }
-.locknote.hidden{opacity:0;visibility:hidden}
-/* any open panel suppresses it outright */
-body.panel-open .locknote{opacity:0;visibility:hidden}
-@keyframes floatUp{
-  0%,100%{transform:translateX(-50%) translateY(0)}
-  50%{transform:translateX(-50%) translateY(-6px)}
+.first-hint p{
+  font-family:var(--f-head);font-size:.6rem;letter-spacing:.06em;
+  color:var(--txt);line-height:1.7;white-space:nowrap;
 }
-.pulse{
-  width:9px;height:9px;border-radius:50%;background:var(--pink);
-  box-shadow:0 0 12px var(--pink);animation:pulse 1.4s ease-in-out infinite;
+.first-hint p + p{color:var(--txt-dim)}
+.first-hint.hidden{opacity:0;visibility:hidden}
+body.panel-open .first-hint{opacity:0;visibility:hidden}
+.fh-x{
+  flex:none;width:26px;height:26px;border-radius:50%;
+  border:1px solid var(--line-hot);background:transparent;color:var(--txt-dim);
+  cursor:pointer;font-size:.6rem;line-height:1;
 }
+.fh-x:hover{color:var(--txt);border-color:var(--cyan)}
+
+
 
 /* ─────────────────────────────────────────── help overlay */
 .help{
@@ -494,6 +499,8 @@ body.panel-open .locknote{opacity:0;visibility:hidden}
   background:var(--bg);color:var(--cyan);font-family:var(--f-head);
   letter-spacing:.08em;text-align:center;padding:30px;
 }
+.noscript ul{list-style:none;margin-top:14px;line-height:2}
+.noscript a{color:var(--cyan)}
 
 /* ─────────────────── boot error card
    Shown instead of a black screen when the scene cannot start. */
@@ -612,7 +619,7 @@ body.panel-open .locknote{opacity:0;visibility:hidden}
    of 42px-tall buttons), so it is far taller than 92px and the radar landed
    ON TOP of the nav buttons, hiding SKILLS / EXPERIENCE / CONTACT. The
    bottom-right corner is always free on a phone: the joystick is bottom-left
-   and the lock note is centred. It stays VISIBLE (v6 hid it) — just smaller. */
+   and the first-visit hint is centred. It stays VISIBLE (v6 hid it) — just smaller. */
 body.is-mobile .hint{display:none}
 body.is-mobile .cursor,body.is-mobile .cursor-dot{display:none}
 body.is-mobile{cursor:auto}
@@ -710,7 +717,8 @@ body.is-mobile.panel-open .look-pad{pointer-events:none}
   .panel.open{transform:none}
   .hint{display:none}
   .grid2{grid-template-columns:1fr 1fr}
-  .locknote{font-size:.52rem;padding:10px 15px;text-align:center}
+  .first-hint{padding:10px 12px}
+  .first-hint p{font-size:.54rem;white-space:normal}
 
   /* With the full height available the shelf can show real cards. */
   .card-grid{gap:11px}
@@ -867,6 +875,7 @@ body.lightbox-open .joy-wrap{opacity:.25;pointer-events:none;transition:opacity 
 }
 .lb-sub{margin-top:5px;font-size:.82rem;color:var(--txt);opacity:.85}
 .lb-note{margin-top:7px;font-size:.78rem;color:var(--txt-dim);line-height:1.6}
+.lb-link{margin-top:12px}
 .lb-tag{
   display:inline-block;margin-top:10px;
   font-family:var(--f-head);font-size:.42rem;letter-spacing:.08em;
