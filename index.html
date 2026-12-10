@@ -281,30 +281,36 @@
 
   <div class="panels" id="panels"></div>
 
-  <!-- desktop key hints -->
-  <div class="hint" id="hint">
-    <div class="keys"><span class="k wide">DRAG</span><span class="kl">LOOK</span></div>
-    <div class="keys"><span class="k wide">SCROLL</span><span class="kl">MOVE</span></div>
-    <div class="keys"><span class="k">1</span>–<span class="k">5</span><span class="kl">SECTIONS</span></div>
-    <div class="keys">
-      <span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span>
-      <span class="kl">WALK</span>
+  <!-- Bottom-centre stack: the first-visit hint, the Back-to-overview
+       button and the key-hint bar live in ONE flex column, so they can
+       never overlap each other at any viewport — the column grows upward
+       from the bottom edge and hidden children take no space. -->
+  <div class="bottom-stack">
+    <!-- one-time first-visit hint: shown until dismissed (localStorage),
+         never gates input — the scene works without it -->
+    <div class="first-hint hidden" id="firstHint" role="note">
+      <div class="fh-lines">
+        <p>Click a section name to fly there</p>
+        <p>Drag to look around · Scroll to move</p>
+      </div>
+      <button class="fh-x" id="firstHintX" aria-label="Dismiss hint">✕</button>
     </div>
-    <div class="keys"><span class="k wide">L</span><span class="kl">WALK MODE</span></div>
-    <div class="keys"><span class="k wide">ESC</span><span class="kl">RELEASE</span></div>
-  </div>
 
-  <!-- one-time first-visit hint: shown until dismissed (localStorage),
-       never gates input — the scene works without it -->
-  <div class="first-hint hidden" id="firstHint" role="note">
-    <div class="fh-lines">
-      <p>Click a section name to fly there</p>
-      <p>Drag to look around · Scroll to move</p>
+    <button class="chip overview-btn hidden" id="overviewBtn" aria-label="Back to overview">← Back to overview</button>
+
+    <!-- desktop key hints -->
+    <div class="hint" id="hint">
+      <div class="keys"><span class="k wide">DRAG</span><span class="kl">LOOK</span></div>
+      <div class="keys"><span class="k wide">SCROLL</span><span class="kl">MOVE</span></div>
+      <div class="keys"><span class="k">1</span>–<span class="k">5</span><span class="kl">SECTIONS</span></div>
+      <div class="keys">
+        <span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span>
+        <span class="kl">WALK</span>
+      </div>
+      <div class="keys"><span class="k wide">L</span><span class="kl">WALK MODE</span></div>
+      <div class="keys"><span class="k wide">ESC</span><span class="kl">RELEASE</span></div>
     </div>
-    <button class="fh-x" id="firstHintX" aria-label="Dismiss hint">✕</button>
   </div>
-
-  <button class="chip overview-btn hidden" id="overviewBtn" aria-label="Back to overview">← Back to overview</button>
 </div>
 
 <!-- ░░ mobile controls ░░
@@ -393,7 +399,7 @@
       <h3 id="lbTitle">—</h3>
       <p class="lb-sub" id="lbSub"></p>
       <p class="lb-note" id="lbNote"></p>
-      <a class="btn lb-link" id="lbLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Open</a>
+      <a class="btn lb-link" id="lbLink" target="_blank" rel="noopener noreferrer" hidden>Open</a>
       <span class="lb-tag" id="lbTag" hidden>PHOTO</span>
     </figcaption>
     <button class="lb-x" id="lbClose" aria-label="close">✕</button>

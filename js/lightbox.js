@@ -84,15 +84,20 @@ const Lightbox = {
     this.el.note.textContent = (entry.sub && entry.note) ? entry.note : '';
     this.el.note.hidden = !this.el.note.textContent;
 
-    // an entry with an outbound URL (the showreel's Drive folder) gets a
-    // real link button under its description
+    /* The action button exists ONLY for a card with a genuine external
+       URL (the showreel's Drive folder, project repos). Skill cards have
+       none: the button stays hidden AND href-less, so it is neither
+       visible, focusable nor clickable. The [hidden] CSS rule makes the
+       hiding real — .btn's display used to override the attribute. */
     if (this.el.link) {
-      if (entry.url) {
-        this.el.link.href = entry.url;
+      const url = (typeof entry.url === 'string') ? entry.url : '';
+      if (/^(https?:\/\/|mailto:)/i.test(url)) {
+        this.el.link.href = url;
         this.el.link.textContent = entry.cta || 'Open link';
         this.el.link.hidden = false;
       } else {
         this.el.link.hidden = true;
+        this.el.link.removeAttribute('href');
       }
     }
 

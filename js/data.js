@@ -191,5 +191,16 @@ DATA.contact = [
 ];
 DATA.driveUrl = DRIVE_URL;
 
+/* Project gallery cards inherit the outbound URL of their panel article,
+   so the lightbox action button works on them too — and the URL still
+   exists exactly once (in DATA.projects). Skill cards deliberately get
+   no url: they have nothing external to open. */
+const _cardArticle = { harmonia: 'HARMONIA', portfolio3d: '3D PORTFOLIO' };
+DATA.cards.projects.forEach(c => {
+  if (c.url) return;
+  const p = DATA.projects.find(x => x.name === _cardArticle[c.key]);
+  if (p) { c.url = p.url; c.cta = p.cta || 'Open on GitHub'; }
+});
+
 window.DATA = DATA;
 window.SIZES = SIZES;

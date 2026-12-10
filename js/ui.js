@@ -268,6 +268,9 @@ const UI = {
     });
     this.current = id;
     this._setNavActive(id);
+    // Back-to-overview appears once a zone has been entered and stays
+    // until it is used — closing the panel must not take it away (on a
+    // phone the panel covers the button, so it is needed right after).
     if (this.el.overviewBtn) this.el.overviewBtn.classList.remove('hidden');
     // lets the CSS hide the first-visit hint + key hints so they can never sit on
     // top of the panel text you're trying to read
@@ -290,7 +293,6 @@ const UI = {
     });
     this.current = null;
     this._setNavActive(null);
-    if (this.el.overviewBtn) this.el.overviewBtn.classList.add('hidden');
     document.body.classList.remove('panel-open');
     this.el.zone.textContent = 'OPEN PLAZA';
   },
@@ -306,6 +308,7 @@ const UI = {
   _wireButtons() {
     if (this.el.overviewBtn) {
       this.el.overviewBtn.addEventListener('click', () => {
+        this.el.overviewBtn.classList.add('hidden');
         this.closePanel(true);
         World.overview();
       });

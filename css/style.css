@@ -122,6 +122,7 @@ body.flying .nav-item:not(.active){opacity:.45}
 
 .hud{position:fixed;inset:0;z-index:70;pointer-events:none;opacity:1;transition:opacity .5s}
 .hud.hidden{opacity:0}
+[hidden]{display:none !important}
 .hud>*{pointer-events:auto}
 
 /* ─────────────────────────────────────────── top bar */
@@ -411,27 +412,38 @@ body.panel-open .radar{opacity:.5}
 .nav-showreel{color:var(--cyan);border:1px solid var(--pink);border-radius:999px}
 .nav-showreel:hover{background:rgba(200,169,106,.14)}
 
-/* Back-to-overview: appears once a zone has been entered */
-.overview-btn{
-  position:absolute;left:50%;bottom:calc(clamp(12px,2vw,24px) + 56px);
-  transform:translateX(-50%);z-index:2;white-space:nowrap;
+/* Bottom-centre stack: first-visit hint, Back-to-overview and the key
+   bar in one flex column anchored to the bottom edge. They used to be
+   three absolutely-positioned elements with hardcoded offsets, so when
+   the key bar wrapped to two lines the overview button landed on top of
+   it. In a column, overlap is structurally impossible: the stack grows
+   upward and hidden children take no space. */
+.bottom-stack{
+  position:absolute;left:50%;bottom:clamp(12px,2vw,24px);
+  transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  max-width:96vw;z-index:2;pointer-events:none;
 }
+.bottom-stack .hidden{display:none}
+.bottom-stack .overview-btn,.bottom-stack .first-hint{pointer-events:auto}
+.overview-btn{white-space:nowrap}
 
 /* ─────────────────────────────────────────── hints + first-visit hint */
 .hint{
-  position:absolute;bottom:clamp(12px,2vw,24px);left:50%;transform:translateX(-50%);
-  display:flex;gap:clamp(10px,2vw,26px);align-items:center;flex-wrap:wrap;
-  justify-content:center;max-width:min(760px,92vw);
-  padding:9px 16px;border-radius:999px;
+  display:flex;gap:clamp(8px,1.4vw,18px);align-items:center;flex-wrap:wrap;
+  justify-content:center;max-width:min(920px,96vw);
+  padding:8px 14px;border-radius:999px;
   background:rgba(10,12,16,.62);border:1px solid rgba(255,255,255,.07);
   backdrop-filter:blur(10px);
   transition:opacity .4s;
-  z-index:1;                 /* stays under the panels */
+}
+@media (min-width:1024px){
+  .hint{flex-wrap:nowrap;white-space:nowrap}
 }
 .hint.dim{opacity:.28}
 /* while reading a panel, fade the key hints right down */
 body.panel-open .hint{opacity:.12}
-.keys{display:flex;align-items:center;gap:5px}
+.keys{display:flex;align-items:center;gap:5px;flex:none;white-space:nowrap}
 .k{
   display:grid;place-items:center;min-width:26px;height:26px;padding:0 7px;
   border:1px solid var(--line-hot);border-radius:5px;
@@ -443,16 +455,11 @@ body.panel-open .hint{opacity:.12}
 .kl{font-family:var(--f-head);font-size:.44rem;letter-spacing:.08em;color:var(--txt-dim);margin-left:3px}
 
 .first-hint{
-  position:absolute;left:50%;
-  bottom:calc(clamp(12px,2vw,24px) + 56px);
-  transform:translateX(-50%);
   display:flex;align-items:flex-start;gap:14px;
   padding:12px 16px;border-radius:12px;
   background:rgba(10,12,16,.85);border:1px solid var(--line-hot);
   backdrop-filter:blur(12px);
   box-shadow:0 0 30px rgba(200,169,106,.18);
-  transition:opacity .3s,visibility .3s;
-  z-index:1;                 /* panels are z-index 3 — never covered again */
   max-width:92vw;
 }
 .first-hint p{
@@ -460,8 +467,7 @@ body.panel-open .hint{opacity:.12}
   color:var(--txt);line-height:1.7;white-space:nowrap;
 }
 .first-hint p + p{color:var(--txt-dim)}
-.first-hint.hidden{opacity:0;visibility:hidden}
-body.panel-open .first-hint{opacity:0;visibility:hidden}
+body.panel-open .first-hint{display:none}
 .fh-x{
   flex:none;width:26px;height:26px;border-radius:50%;
   border:1px solid var(--line-hot);background:transparent;color:var(--txt-dim);
@@ -715,6 +721,7 @@ body.is-mobile.panel-open .look-pad{pointer-events:none}
     border-radius:16px 16px 0 0;
   }
   .panel.open{transform:none}
+  body.panel-open .bottom-stack{visibility:hidden}
   .hint{display:none}
   .grid2{grid-template-columns:1fr 1fr}
   .first-hint{padding:10px 12px}
@@ -737,6 +744,7 @@ body.is-mobile.panel-open .look-pad{pointer-events:none}
     width:min(460px,58vw);max-height:none;
     border-radius:14px 0 0 0;
   }
+  body.panel-open .bottom-stack{visibility:hidden}
   .grid2{grid-template-columns:1fr 1fr}
 }
 
