@@ -400,12 +400,18 @@ body.panel-open .radar{opacity:.5}
 .btn:hover{background:var(--pink);color:#fff;box-shadow:0 0 22px rgba(200,169,106,.45)}
 
 /* Contact buttons: four identical champagne .btn links with brand icons.
-   One column on narrow panels, 2x2 on wide ones. */
-.contact-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:12px}
-@media (min-width:720px){.contact-grid{grid-template-columns:1fr 1fr}}
-.contact-btn{display:flex;align-items:center;gap:10px;min-height:44px}
-.contact-btn svg{flex:none}
-.contact-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+   Single column at EVERY width: the side panel is 300-430px, and the
+   email / LinkedIn handle are wide enough that a 2-column grid pushed
+   the right column past the panel edge. Full-width rows cannot overflow;
+   min-width:0 + ellipsis on the label is the safety net for narrow
+   screens, so no clipped border ever needs hiding. */
+.contact-grid{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.contact-btn{
+  display:flex;align-items:center;justify-content:flex-start;gap:10px;
+  width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:44px;
+}
+.contact-btn svg{flex:none;flex-shrink:0}
+.contact-btn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .contact-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 
 /* Showreel nav item: the one champagne-filled entry in the section menu */
